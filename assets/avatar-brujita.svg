@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" width="240" height="240">
+  <defs>
+    <radialGradient id="bg" cx="50%" cy="40%" r="65%">
+      <stop offset="0%" stop-color="#3b1d54"/>
+      <stop offset="100%" stop-color="#120918"/>
+    </radialGradient>
+    <linearGradient id="gold" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#f7dc88"/>
+      <stop offset="100%" stop-color="#b8891b"/>
+    </linearGradient>
+  </defs>
+  <rect width="240" height="240" fill="url(#bg)"/>
+  <!-- Moon halo -->
+  <circle cx="120" cy="110" r="72" fill="none" stroke="url(#gold)" stroke-width="2" stroke-opacity="0.45"/>
+  <path d="M168 58 A42 42 0 1 0 185 112 A32 32 0 1 1 168 58 Z" fill="url(#gold)" opacity="0.85"/>
+  <!-- Stars -->
+  <circle cx="52" cy="64" r="2.2" fill="#f7dc88"/>
+  <circle cx="192" cy="150" r="2" fill="#f7dc88"/>
+  <circle cx="62" cy="168" r="1.8" fill="#f7dc88"/>
+  <!-- Cloak / Shoulders -->
+  <path d="M55 240 C60 180, 90 165, 120 165 C150 165, 180 180, 185 240 Z" fill="#231033" stroke="url(#gold)" stroke-width="2"/>
+  <!-- Face -->
+  <ellipse cx="120" cy="122" rx="34" ry="40" fill="#f5d9c6"/>
+  <!-- Hair -->
+  <path d="M84 125 C82 85, 158 85, 156 125 C162 150, 166 175, 154 185 C150 155, 146 135, 120 130 C94 135, 90 155, 86 185 C74 175, 78 150, 84 125 Z" fill="#1b0d26"/>
+  <!-- Eyes & smile -->
+  <ellipse cx="107" cy="122" rx="4" ry="4.5" fill="#2b123f"/>
+  <ellipse cx="133" cy="122" rx="4" ry="4.5" fill="#2b123f"/>
+  <circle cx="108" cy="120.5" r="1.3" fill="#fff"/>
+  <circle cx="134" cy="120.5" r="1.3" fill="#fff"/>
+  <path d="M111 138 Q120 144 129 138" fill="none" stroke="#9e4d5c" stroke-width="2.2" stroke-linecap="round"/>
+  <!-- Witch Hat -->
+  <path d="M58 102 Q120 88 182 102 Q120 112 58 102 Z" fill="#180b24" stroke="url(#gold)" stroke-width="2"/>
+  <path d="M86 98 L118 28 L154 98 Z" fill="#211033" stroke="url(#gold)" stroke-width="2"/>
+  <path d="M90 91 L150 91 L148 97 L92 97 Z" fill="url(#gold)"/>
+  <!-- Glowing Tarot Card -->
+  <rect x="148" y="168" width="30" height="44" rx="4" transform="rotate(12 163 190)" fill="#2a153d" stroke="url(#gold)" stroke-width="2"/>
+  <polygon points="163,178 167,188 163,198 159,188" transform="rotate(12 163 190)" fill="url(#gold)"/>
+</svg>

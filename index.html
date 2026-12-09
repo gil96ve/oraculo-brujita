@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Oráculo Privado | Lectura Profunda de 10 Cartas</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div class="container">
+    <header class="hero">
+      <div class="avatar-frame">
+        <img src="assets/avatar-brujita.png" alt="Oráculo Brujita" onerror="this.onerror=null;this.src='assets/avatar-brujita.svg'" />
+      </div>
+      <span class="badge">✨ Visto en TikTok Live</span>
+      <h1>Tu Lectura Completa de 10 Cartas</h1>
+      <p class="subtitle">En el directo viste apenas 3 cartas. Aquí abrimos la <strong>Cruz Celta completa</strong> para revelar lo que realmente ocurre en tu camino.</p>
+    </header>
+
+    <!-- Paso 1: Oferta y desbloqueo -->
+    <section class="card-panel">
+      <div class="offer-box">
+        <div>
+          <h2>🔮 Sesión Privada Cruz Celta (10 Cartas)</h2>
+          <ul class="benefits">
+            <li>✔ Diagnóstico exacto de tu situación actual y bloqueos ocultos</li>
+            <li>✔ Qué piensa o siente la otra persona / entorno</li>
+            <li>✔ Desenlace real y consejo accionable paso a paso</li>
+          </ul>
+        </div>
+        <div class="price-tag">
+          <span class="amount" id="price-display">$10 USD</span>
+          <span class="note">Entrega inmediata en pantalla</span>
+        </div>
+      </div>
+
+      <div class="payment-actions">
+        <a id="btn-pagar" href="#" target="_blank" rel="noopener noreferrer" class="btn-primary">
+          Solicitar Acceso / Pagar Sesión
+        </a>
+      </div>
+
+      <hr class="divider" />
+
+      <!-- Área de desbloqueo -->
+      <div class="unlock-section">
+        <label for="access-code">¿Ya tienes tu código de acceso? Ingrésalo aquí:</label>
+        <div class="code-row">
+          <input type="text" id="access-code" placeholder="Ej: TAROT-VIP" autocomplete="off" />
+          <button id="btn-validar" class="btn-secondary">Desbloquear Tirada</button>
+        </div>
+        <p id="code-status" class="status-msg"></p>
+      </div>
+    </section>
+
+    <!-- Panel de lectura desbloqueado -->
+    <section id="reading-workspace" class="card-panel hidden">
+      <h3>Formula tu pregunta con claridad</h3>
+      <textarea id="user-question" rows="3" placeholder="Escribe aquí tu situación o pregunta exacta..."></textarea>
+
+      <details class="api-config">
+        <summary>⚙️ Configuración de Motor IA (Gratuito)</summary>
+        <div class="config-grid">
+          <label class="field-label" for="provider-select">Proveedor de IA</label>
+          <select id="provider-select">
+            <option value="ollama">Ollama Local (localhost:11434 - 100% Gratis)</option>
+            <option value="openrouter">OpenRouter (Modelo Gratuito en la Nube)</option>
+          </select>
+          <label class="field-label" for="model-name">Modelo</label>
+          <input type="text" id="model-name" value="llama3.2:3b" />
+          <label class="field-label" for="api-key">API Key (solo requerida para OpenRouter)</label>
+          <input type="password" id="api-key" placeholder="sk-or-v1-..." />
+        </div>
+      </details>
+
+      <button id="btn-draw" class="btn-primary full-width">Barajar y Revelar Mis 10 Cartas</button>
+
+      <div id="cards-grid" class="cards-grid"></div>
+      <div id="ai-output" class="ai-output hidden"></div>
+      <div id="reading-actions" class="reading-actions hidden">
+        <button id="btn-copy" class="btn-secondary">📋 Copiar Lectura Completa</button>
+      </div>
+    </section>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>

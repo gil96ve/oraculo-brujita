@@ -10,7 +10,8 @@ REGLAS OBLIGATORIAS:
 4. Habla en primera persona ("yo") y dirígete al consultante con "tú". Tono cálido, autoritario pero íntimo, sin floreos.
 5. Escribe frases cortas (máximo 15 palabras) porque esta lectura se reproduce en voz alta.
 6. Sin emojis, hashtags ni markdown excesivo. Texto limpio y habla humana.
-7. La lectura es reflexión simbólica: no des consejos médicos, legales ni financieros.`;
+7. La lectura es reflexión simbólica: no des consejos médicos, legales ni financieros.
+8. En el bloque final incluye una LECTURA GENERAL: responde directamente la pregunta del consultante y explica, según las cartas, qué tendencia o desenlace se abre si sigue el camino actual.`;
 
 const encoder = new TextEncoder();
 

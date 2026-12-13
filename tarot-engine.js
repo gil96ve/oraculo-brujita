@@ -210,13 +210,39 @@ export function generarResumenTirada(tirada) {
  */
 export function generarLecturaDemo(tirada, pregunta) {
   const resumen = generarResumenTirada(tirada);
-  return `LECTURA DE DEMOSTRACIÓN (sin IA)
-Pregunta: ${pregunta}
+  const porPos = (n) => tirada.find(c => c.posicion.startsWith(`${n}.`)) || tirada[n - 1];
+  const presente = porPos(1);
+  const desafio = porPos(2);
+  const raiz = porPos(3);
+  const futuro = porPos(6);
+  const entorno = porPos(8);
+  const desenlace = porPos(10);
+
+  const nombreCarta = (c) => c ? `${c.nombre}${c.invertida ? " (invertida)" : ""}` : "una carta clave";
+  const sentido = (c) => c ? c.significado.toLowerCase() : "un cambio importante";
+
+  return `### Diagnóstico Central
+Tu pregunta fue: "${pregunta}".
+El presente lo marca ${nombreCarta(presente)}, que habla de ${sentido(presente)}.
+El desafío que la cruza es ${nombreCarta(desafio)}, y ahí se concentra la tensión.
+
+### Lo Oculto y el Entorno
+En la raíz aparece ${nombreCarta(raiz)}, mostrando lo que sostiene esta situación por dentro.
+El entorno se refleja en ${nombreCarta(entorno)}, así que no todo depende solo de ti.
+
+### Línea Temporal (Pasado-Futuro)
+Lo que viene en el corto plazo se asoma con ${nombreCarta(futuro)}: ${sentido(futuro)}.
+Esto indica un movimiento gradual, no un salto brusco.
+
+### Veredicto Final con Consejo Accionable
+Lectura general según tus cartas: con ${nombreCarta(desenlace)} como desenlace, la tendencia es que la situación se defina por ${sentido(desenlace)}.
+Sobre tu pregunta ("${pregunta}"), las cartas apuntan a que verás claridad si actúas desde la calma y no desde la prisa.
+Consejo: elige una acción concreta esta semana que esté alineada con lo que quieres y sosténla.
 
 Resumen de la tirada:
 ${resumen}
 
-Esto es una lectura de demostración generada localmente, sin conexión con un modelo de IA.`;
+(LECTURA DE DEMOSTRACIÓN generada localmente, sin conexión con un modelo de IA.)`;
 }
 
 // ============================================================

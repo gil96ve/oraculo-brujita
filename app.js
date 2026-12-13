@@ -211,6 +211,10 @@ function updatePriceDisplay() {
 function activarModoDemo() {
   State.phase = "camara";
   State.validatedCode = "demo";
+  // En demo no hay token del worker: forzar lectura local de demostración.
+  if (CONFIG.ACCESS_API_URL) {
+    State.aiClient = null;
+  }
   enterCamaraRitual();
 }
 
@@ -627,7 +631,7 @@ function returnToAccessGate() {
 
 async function solicitarLecturaIA(tirada, pregunta) {
   const resumen = generarResumenTirada(tirada);
-  const userPrompt = `Pregunta del consultante: "${pregunta}"\n\nCartas extraídas:\n${resumen}`;
+  const userPrompt = `Pregunta del consultante: "${pregunta}"\n\nCartas extraídas:\n${resumen}\n\nPide al final una LECTURA GENERAL clara que responda la pregunta del consultante según las cartas: qué tendencia muestran y qué va a pasar si sigue el camino actual.`;
 
   // Mostrar estado "canalizando"
   DOM.witchReading.classList.remove("hidden");

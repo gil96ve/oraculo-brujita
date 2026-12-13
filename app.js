@@ -3,9 +3,9 @@
  * Estados: UMBRAL → CÁMARA RITUAL → REVELACIÓN
  */
 
-import { extraerTiradaCruzCelta, generarResumenTirada } from "./tarot-engine.js";
-import { createAIClient } from "./ai-client.js";
-import { Storage } from "./storage.js";
+import { extraerTiradaCruzCelta, generarResumenTirada } from "./tarot-engine.js?v=2";
+import { createAIClient } from "./ai-client.js?v=2";
+import { Storage } from "./storage.js?v=2";
 import {
   renderAvatar,
   renderParchmentGrid,
@@ -14,7 +14,7 @@ import {
   showStatus,
   setButtonLoading,
   showToast
-} from "./ui-renderer.js";
+} from "./ui-renderer.js?v=2";
 
 // ============================================================
 // CONFIGURACIÓN DE NEGOCIO (editable por configurar.py)

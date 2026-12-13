@@ -3,8 +3,8 @@
  * Sin lógica de negocio, solo DOM y animaciones
  */
 
-import { Storage } from "./storage.js";
-import { getCardImageSVG, getCardBackSVG } from "./tarot-card-images.js";
+import { Storage } from "./storage.js?v=2";
+import { getCardImageSVG, getCardBackSVG } from "./tarot-card-images.js?v=2";
 
 // ============================================================
 // SVG ICONS (inline, sin archivos externos)

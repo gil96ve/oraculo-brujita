@@ -589,7 +589,9 @@ async function handleDrawCards() {
       </div>
     `.trim();
     DOM.witchReading.classList.remove("hidden");
+    DOM.witchReading.hidden = false;
     DOM.readingActions.classList.remove("hidden");
+    DOM.readingActions.hidden = false;
   } finally {
     State.isDrawing = false;
     setButtonLoading(DOM.btnDraw, false);
@@ -629,7 +631,9 @@ async function solicitarLecturaIA(tirada, pregunta) {
 
   // Mostrar estado "canalizando"
   DOM.witchReading.classList.remove("hidden");
+  DOM.witchReading.hidden = false;
   DOM.readingActions.classList.add("hidden");
+  DOM.readingActions.hidden = true;
 
   try {
     let respuesta;
@@ -645,7 +649,9 @@ async function solicitarLecturaIA(tirada, pregunta) {
       speed: 8,
       onComplete: () => {
         DOM.btnCopy.classList.remove("hidden");
+        DOM.btnCopy.hidden = false;
         DOM.readingActions.classList.remove("hidden");
+        DOM.readingActions.hidden = false;
       }
     });
 
@@ -688,7 +694,9 @@ function handleNewReading() {
   DOM.revelationChamber.classList.add("hidden");
   DOM.revelationChamber.hidden = true;
   DOM.witchReading.classList.add("hidden");
+  DOM.witchReading.hidden = true;
   DOM.readingActions.classList.add("hidden");
+  DOM.readingActions.hidden = true;
   DOM.parchmentGrid.innerHTML = "";
   DOM.questionTextarea.value = "";
   DOM.questionTextarea.focus();

@@ -308,6 +308,7 @@ export async function renderWitchReading(readingText, container, options = {}) {
 
   // Mostrar contenedor
   container.classList.remove("hidden");
+  container.hidden = false;
   container.innerHTML = `
     <div class="reading-header">
       ${ICONS.witchSigil}

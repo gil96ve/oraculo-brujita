@@ -21,10 +21,10 @@ import {
 // ============================================================
 
 const CONFIG = {
-  TELEGRAM_USER: "griff96ve", // Ej: "tu_usuario" (sin @)
+  TELEGRAM_USER: "",
   PRECIO_TEXTO: "$5 USD",
   MENSAJE_CONTACTO: "Hola vengo de TikTok Live, quiero mi codigo para la lectura de 10 cartas",
-  ACCESS_API_URL: "" // Set the deployed Worker URL; empty disables access.
+  ACCESS_API_URL: "https://oraculo-access-api.gil99ve.workers.dev"
 };
 
 // ============================================================

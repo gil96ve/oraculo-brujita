@@ -4,6 +4,7 @@
  */
 
 import { Storage } from "./storage.js";
+import { getCardImageSVG, getCardBackSVG } from "./tarot-card-images.js";
 
 // ============================================================
 // SVG ICONS (inline, sin archivos externos)
@@ -144,6 +145,7 @@ export function renderParchment(carta, index, delayMultiplier = 1) {
   const orientClass = carta.invertida ? "reversed" : "upright";
   const orientLabel = carta.invertida ? "INVERTIDA" : "AL DERECHO";
   const orientIcon = carta.invertida ? "⟳" : "✦";
+  const cartaImagen = getCardImageSVG(carta.nombre) || "";
 
   return `
 <article class="parchment ${carta.invertida ? "reversed" : ""}" style="--delay: ${index * delayMultiplier};" data-carta="${carta.nombre}">
@@ -153,6 +155,9 @@ export function renderParchment(carta, index, delayMultiplier = 1) {
     <span aria-hidden="true">${orientIcon}</span>
     <span>${orientLabel}</span>
   </span>
+  <div class="parchment-card-image">
+    ${carta.imagen ? carta.imagen : cartaImagen}
+  </div>
   <p class="parchment-meaning">${escapeHtml(carta.significado)}</p>
 </article>`.trim();
 }
@@ -226,81 +231,76 @@ export function typewriterEffect(element, text, options = {}) {
 export function typewriterStructured(element, htmlContent, options = {}) {
   const { speed = 12, onComplete = null } = options;
 
-  // Parsear HTML simple a nodos de texto
-  const tempDiv = document.createElement("div");
-  tempDiv.innerHTML = htmlContent;
-  const textNodes = [];
-
-  function extractTextNodes(node) {
-    if (node.nodeType === Node.TEXT_NODE) {
-      textNodes.push({ node, text: node.textContent });
-    } else if (node.nodeType === Node.ELEMENT_NODE) {
-      // Preservar estructura: crear elemento vacío y llenarlo
-      const clone = node.cloneNode(false);
-      node.parentNode.replaceChild(clone, node);
-      extractTextNodes(clone); // recursivo con el clon vacío... no, mejor estrategia:
-    }
-  }
-  // Estrategia mejor: typewriter por bloques (párrafos, headers, listas)
-  const blocks = [];
-  const walker = document.createTreeWalker(tempDiv, NodeFilter.SHOW_TEXT, null, false);
-  let node;
-  while (node = walker.nextNode()) {
-    if (node.textContent.trim()) {
-      blocks.push({
-        parent: node.parentElement,
-        text: node.textContent,
-        isHeader: node.parentElement.tagName.match(/^H[1-4]$/),
-        isListItem: node.parentElement.tagName === "LI"
-      });
-    }
-  }
-
-  // Reconstruir DOM limpio
-  element.innerHTML = "";
-  let blockIndex = 0;
-
-  function typeBlock() {
-    if (blockIndex >= blocks.length) {
-      element.classList.remove("typewriter");
-      if (onComplete) onComplete();
-      return;
-    }
-
-    const block = blocks[blockIndex];
-    const container = document.createElement(block.isHeader ? "h4" : block.isListItem ? "li" : "p");
-    if (block.isHeader) container.style.color = "var(--color-gold-pale)";
-    if (block.isListItem) container.style.marginLeft = "1.5rem";
-
-    // Copiar estilos del parent original
-    const origStyle = window.getComputedStyle(block.parent);
-    container.style.fontFamily = origStyle.fontFamily;
-    container.style.fontSize = origStyle.fontSize;
-    container.style.lineHeight = origStyle.lineHeight;
-    container.style.color = block.isHeader ? "var(--color-gold-pale)" : "var(--color-mirror-silver)";
-
-    element.appendChild(container);
-    element.classList.add("typewriter");
-
-    let charIndex = 0;
-    const text = block.text;
-
-    function typeChar() {
-      if (charIndex < text.length) {
-        container.textContent += text[charIndex];
-        charIndex++;
-        setTimeout(typeChar, speed + Math.random() * 8);
-      } else {
-        element.classList.remove("typewriter");
-        blockIndex++;
-        setTimeout(typeBlock, block.isHeader ? 300 : 150);
+  return new Promise((resolve) => {
+    // Parsear HTML a bloques de texto
+    const tempDiv = document.createElement("div");
+    tempDiv.innerHTML = htmlContent;
+    const blocks = [];
+    const walker = document.createTreeWalker(tempDiv, NodeFilter.SHOW_TEXT, null, false);
+    let node;
+    while (node = walker.nextNode()) {
+      if (node.textContent.trim()) {
+        blocks.push({
+          text: node.textContent,
+          isHeader: /^H[1-4]$/.test(node.parentElement.tagName),
+          isListItem: node.parentElement.tagName === "LI"
+        });
       }
     }
 
-    typeChar();
-  }
+    // Si no hay bloques, mostrar texto plano y terminar
+    if (blocks.length === 0) {
+      element.textContent = readingTextFallback(htmlContent);
+      if (onComplete) onComplete();
+      resolve();
+      return;
+    }
 
-  typeBlock();
+    element.innerHTML = "";
+    let blockIndex = 0;
+
+    function finish() {
+      element.classList.remove("typewriter");
+      if (onComplete) onComplete();
+      resolve();
+    }
+
+    function typeBlock() {
+      if (blockIndex >= blocks.length) {
+        finish();
+        return;
+      }
+
+      const block = blocks[blockIndex];
+      const container = document.createElement(block.isHeader ? "h4" : block.isListItem ? "li" : "p");
+      container.style.marginBottom = "0.6rem";
+      element.appendChild(container);
+
+      let charIndex = 0;
+      const text = block.text;
+
+      function typeChar() {
+        if (charIndex < text.length) {
+          container.textContent += text[charIndex];
+          charIndex++;
+          setTimeout(typeChar, speed + Math.random() * 8);
+        } else {
+          blockIndex++;
+          setTimeout(typeBlock, block.isHeader ? 200 : 80);
+        }
+      }
+
+      typeChar();
+    }
+
+    typeBlock();
+  });
+}
+
+function readingTextFallback(html) {
+  const div = document.createElement("div");
+  div.innerHTML = html;
+  return div.textContent || "";
 }
 
 // ============================================================

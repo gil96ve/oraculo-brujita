@@ -375,21 +375,20 @@ function speakReading() {
 
   const utterance = new SpeechSynthesisUtterance(text);
   utterance.lang = "es-ES";
-  utterance.rate = 1.0;
-  utterance.pitch = 1.1;
+  utterance.rate = 0.95;   // Ritmo pausado y natural
+  utterance.pitch = 1.15;  // Tono ligeramente más alto = voz femenina
   utterance.volume = 1.0;
 
-  // Intentar seleccionar voz femenina en español
+  // Seleccionar la mejor voz femenina en español disponible
   const voices = window.speechSynthesis.getVoices();
-  const femaleVoice = voices.find(v =>
-    v.lang.startsWith("es") &&
-    (v.name.toLowerCase().includes("female") ||
-     v.name.toLowerCase().includes("mujer") ||
-     v.name.toLowerCase().includes("girl") ||
-     v.name.toLowerCase().includes("es-es") ||
-     v.name.includes("Google") ||
-     v.name.includes("Microsoft"))
-  ) || voices.find(v => v.lang.startsWith("es"));
+  const nombresFemeninos = ["helena", "monica", "mónica", "elvira", "lucia", "lucía",
+    "maria", "maría", "female", "mujer", "google español", "google es",
+    "microsoft helena", "microsoft elvira", "zira", "es-es"];
+  const esVoices = voices.filter(v => v.lang.toLowerCase().startsWith("es"));
+  const femaleVoice = esVoices.find(v =>
+    nombresFemeninos.some(n => v.name.toLowerCase().includes(n))
+  ) || esVoices.find(v => !/david|pablo|jorge|alex|male|hombre/i.test(v.name))
+    || esVoices[0];
 
   if (femaleVoice) {
     utterance.voice = femaleVoice;

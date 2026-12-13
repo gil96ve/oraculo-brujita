@@ -222,3 +222,9 @@ node --test
 ## Licencia
 
 Uso personal / educativo. Sin garantías.
+
+---
+
+## Modo demo (sin código de acceso)
+
+Abre `index.html?demo=1` para saltar el umbral de acceso. Si no hay ningún motor IA configurado (sin Ollama/OpenRouter), la lectura se genera con la lectura de demostración local (`generarLecturaDemo`). Con IA configurada, el flujo usa la IA normalmente.

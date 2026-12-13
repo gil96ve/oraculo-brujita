@@ -130,7 +130,7 @@ Estado real (verificado: tests 13/13):
 2. **Verificar en navegador real que la lectura llega** (el bug de bloqueo ya corregido) → ⚠️ Pendiente de verificación manual.
 3. **Dorso original de rosas y lirios** → ✔️ Hecho.
 4. **Documentar que la voz depende del sistema y dar instrucciones para instalar voz latina** → ⚠️ Documentado; falta añadir modo demo sin Worker (abajo).
-5. **Añadir `?estado` / `?demo` para probar la web sin el Worker** → ⚠️ Pendiente (recomendado; el repo de referencia `oraculo-brujita` muestra el patrón de overlay `?demo=1&fondo=1`).
+5. **Añadir `?estado` / `?demo` para probar la web sin el Worker** → ✔️ Hecho (ver README: "Modo demo (sin código de acceso)").
 
 Recomendaciones derivadas de los videos externos (sección 5) para el proyecto:
 

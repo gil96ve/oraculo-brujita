@@ -1087,6 +1087,18 @@ body::before {
   transform: rotate(180deg);
 }
 
+.parchment.is-speaking {
+  transform: translateY(-14px) scale(1.04);
+  z-index: 3;
+  transition: transform 280ms ease, opacity 280ms ease, filter 280ms ease;
+}
+
+.parchment.is-dimmed {
+  opacity: 0.35;
+  filter: saturate(0.55);
+  transition: transform 280ms ease, opacity 280ms ease, filter 280ms ease;
+}
+
 /* ---- Selection ---- */
 ::selection {
   background: rgba(201, 168, 76, 0.3);

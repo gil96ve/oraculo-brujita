@@ -542,17 +542,37 @@ async function handleDrawCards() {
     DOM.revelationChamber.classList.remove("hidden");
     DOM.revelationChamber.hidden = false;
 
-    // 5. TIEMPO 3: Lanzar y leer cada carta en 3 capas (posición → carta → significado ligado)
-    const numeros = ["uno", "dos", "tres", "cuatro", "cinco", "seis", "siete", "ocho", "nueve", "diez"];
-    for (let i = 0; i < tirada.length; i++) {
-      const carta = tirada[i];
-      appendParchment(carta, i, DOM.parchmentGrid);
-      const posicion = carta.posicion.split("—")[0].trim();
-      const orientacion = carta.invertida ? "invertida" : "al derecho";
-      await hablar(`Carta ${numeros[i]}. ${posicion}.`, { rate: 1.1, pausaDespues: 120 });
-      await hablar(`${carta.nombre}, ${orientacion}.`, { rate: 1.1, pausaDespues: 150 });
-      await hablar(carta.significado, { rate: 1.08, pausaDespues: 200 });
+    // 5. TIEMPO 3: Lanzar y leer en pares (menos repetición, cartas activas elevadas)
+    const marcarPar = (indices) => {
+      if (!DOM.parchmentGrid || typeof DOM.parchmentGrid.querySelectorAll !== "function") return;
+      const cards = Array.from(DOM.parchmentGrid.querySelectorAll(".parchment"));
+      cards.forEach((el, idx) => {
+        const active = indices.includes(idx);
+        el.classList.toggle("is-speaking", active);
+        el.classList.toggle("is-dimmed", !active && indices.length > 0);
+      });
+    };
+    for (let i = 0; i < tirada.length; i += 2) {
+      const a = tirada[i];
+      const b = tirada[i + 1];
+      appendParchment(a, i, DOM.parchmentGrid);
+      if (b) appendParchment(b, i + 1, DOM.parchmentGrid);
+      marcarPar(b ? [i, i + 1] : [i]);
+
+      const describe = (carta) => {
+        const posicion = carta.posicion.split("—")[0].trim();
+        const orientacion = carta.invertida ? "invertida" : "al derecho";
+        return `${posicion}: ${carta.nombre}, ${orientacion}. ${carta.significado}`;
+      };
+
+      if (b) {
+        await hablar(`${describe(a)}`, { rate: 1.04, pausaDespues: 180 });
+        await hablar(`${describe(b)}`, { rate: 1.04, pausaDespues: 260 });
+      } else {
+        await hablar(`${describe(a)}`, { rate: 1.04, pausaDespues: 260 });
+      }
     }
+    marcarPar([]); // quitar resaltado al terminar
 
     // 6. TIEMPO 4: Síntesis cruzada de patrones (según posiciones del proyecto)
     await hablar("Ahora bien, mira cómo se cruzan las cartas.", { pausaDespues: 350 });

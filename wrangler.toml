@@ -1,0 +1,12 @@
+name = "oraculo-access-api"
+main = "worker/src/index.js"
+compatibility_date = "2026-12-11"
+workers_dev = true
+
+[[kv_namespaces]]
+binding = "ACCESS_CODES"
+id = "dab1d38d91db4cf1b26f1a7b21f8dcb5"
+
+[vars]
+ALLOWED_ORIGIN = "https://gil96ve.github.io"
+OPENROUTER_MODEL = "meta-llama/llama-3.2-3b-instruct:free"

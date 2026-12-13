@@ -1,0 +1,1233 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>La Brujita del Oráculo — Avatar desde Imagen (moondream)</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      background: 
+        radial-gradient(ellipse 60% 50% at 50% 30%, #1a1420 0%, #0d0812 60%, #050308 100%),
+        url("data:image/svg+xml,%3Csvg viewBox='0 0 400 400' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.015' numOctaves='3'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.02'/%3E%3C/svg%3E");
+      font-family: "DM Sans", system-ui, sans-serif;
+      color: #e8d8f0;
+      overflow: hidden;
+    }
+    .scene {
+      position: relative;
+      width: 700px;
+      height: 950px;
+      max-width: 95vw;
+      max-height: 95vh;
+    }
+    .avatar-frame {
+      width: 100%;
+      height: 100%;
+      border-radius: 16px;
+      background: linear-gradient(180deg, rgba(255,255,255,0.01) 0%, rgba(0,0,0,0.15) 100%);
+      border: 1px solid rgba(212,180,255,0.1);
+      box-shadow: 
+        0 0 0 1px rgba(255,255,255,0.03) inset,
+        0 50px 150px rgba(0,0,0,0.6),
+        0 0 200px rgba(120,80,180,0.1);
+      overflow: visible;
+      position: relative;
+    }
+    .avatar-frame svg { width: 100%; height: 100%; display: block; }
+    
+    .controls {
+      margin-top: 1.5rem;
+      display: flex;
+      gap: 0.6rem;
+      flex-wrap: wrap;
+      justify-content: center;
+      padding: 0 1rem;
+    }
+    button {
+      background: linear-gradient(135deg, #8b5cf6 0%, #d946ef 50%, #ec4899 100%);
+      color: #fff;
+      border: none;
+      padding: 0.7rem 1.3rem;
+      border-radius: 50px;
+      font-weight: 600;
+      font-size: 0.8rem;
+      cursor: pointer;
+      transition: all 0.2s ease;
+      box-shadow: 0 6px 20px rgba(139,92,246,0.4);
+      white-space: nowrap;
+    }
+    button:hover { 
+      transform: translateY(-3px); 
+      box-shadow: 0 12px 30px rgba(139,92,246,0.6); 
+    }
+    button:active { transform: translateY(0); }
+    button.active {
+      background: linear-gradient(135deg, #7c3aed 0%, #c026d3 50%, #db2777 100%);
+      box-shadow: inset 0 2px 8px rgba(0,0,0,0.2);
+    }
+    button.magic { background: linear-gradient(135deg, #8b5cf6 0%, #06b6d4 100%); }
+    button.magic:hover { box-shadow: 0 12px 30px rgba(139,92,246,0.6); }
+    
+    .info {
+      text-align: center;
+      max-width: 600px;
+      padding: 1rem;
+      color: #c8b8d8;
+    }
+    .info h2 { 
+      font-family: "Cinzel", Georgia, serif; 
+      font-size: 1.4rem; 
+      margin-bottom: 0.5rem; 
+      background: linear-gradient(135deg, #c084fc, #f472b6, #fb923c);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+    .status { 
+      font-size: 0.9rem; 
+      opacity: 0.8; 
+      min-height: 1.4em;
+      font-style: italic;
+    }
+    .key-hint {
+      font-size: 0.7rem;
+      opacity: 0.5;
+      font-family: monospace;
+      margin-top: 0.5rem;
+      display: block;
+    }
+    .source-badge {
+      display: inline-block;
+      background: linear-gradient(135deg, #06b6d4 0%, #8b5cf6 100%);
+      color: #fff;
+      padding: 0.3rem 0.8rem;
+      border-radius: 20px;
+      font-size: 0.7rem;
+      font-weight: 600;
+      margin-bottom: 0.5rem;
+    }
+  </style>
+</head>
+<body>
+  <div class="scene">
+    <div class="avatar-frame" id="avatar-frame"></div>
+  </div>
+
+  <div class="controls">
+    <button id="btn-play" onclick="toggleAnimations(true)">▶ Animar</button>
+    <button id="btn-pause" onclick="toggleAnimations(false)" style="display:none">⏸ Pausar</button>
+    <button class="magic" onclick="triggerCrystalPulse()">🔮 Cristal</button>
+    <button onclick="triggerHairSway()">💨 Cabello</button>
+    <button onclick="triggerBreath()">🫁 Respiración</button>
+    <button onclick="triggerMicroExpressions()">✨ Micro-expresiones</button>
+  </div>
+
+  <div class="info">
+    <span class="source-badge">🤖 Generado desde imagen con moondream (Ollama local)</span>
+    <h2>La Brujita del Oráculo — Desde Imagen</h2>
+    <p class="status" id="status">Cargando avatar basado en imagen de referencia...</p>
+    <span class="key-hint">Teclas: ESPACIO=Pausa | C=Cristal | H=Cabello | B=Respiración | M=Micro-expresiones</span>
+  </div>
+
+<script>
+// ============================================================
+// AVATAR SVG BASADO EN IMAGEN ANALIZADA POR MOONDREAM
+// Descripción: Female character, long dark hair, black dress with purple accents,
+// purple hat with gold buckle, purple crystal ball in right hand,
+// gold necklace, gray background, crescent moon and stars top-left
+// ============================================================
+
+const avatarSVG = `
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 700 950" width="100%" height="100%" fill="none">
+  <defs>
+    <!-- ===== GRADIENTES PIEL ===== -->
+    <radialGradient id="skinFaceBase" cx="48%" cy="28%" r="72%">
+      <stop offset="0%" stop-color="#FFE0D0"/>
+      <stop offset="25%" stop-color="#F5D0B8"/>
+      <stop offset="50%" stop-color="#E8C0A0"/>
+      <stop offset="75%" stop-color="#D8A888"/>
+      <stop offset="100%" stop-color="#C89070"/>
+    </radialGradient>
+    <radialGradient id="skinFaceShadow" cx="52%" cy="65%" r="70%">
+      <stop offset="0%" stop-color="#E8C8B0" stop-opacity="0"/>
+      <stop offset="40%" stop-color="#D8A888" stop-opacity="0.3"/>
+      <stop offset="70%" stop-color="#C88868" stop-opacity="0.5"/>
+      <stop offset="100%" stop-color="#B87050" stop-opacity="0.6"/>
+    </radialGradient>
+    <radialGradient id="skinHighlight" cx="30%" cy="20%" r="80%">
+      <stop offset="0%" stop-color="#FFF8F0" stop-opacity="0.4"/>
+      <stop offset="50%" stop-color="#FFE8D8" stop-opacity="0.1"/>
+      <stop offset="100%" stop-color="#FFE8D8" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="cheekBlush" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#E880A0" stop-opacity="0.35"/>
+      <stop offset="60%" stop-color="#D86080" stop-opacity="0.15"/>
+      <stop offset="100%" stop-color="#C84060" stop-opacity="0"/>
+    </radicalGradient>
+    <linearGradient id="lipGrad" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#D85078"/>
+      <stop offset="35%" stop-color="#C03860"/>
+      <stop offset="65%" stop-color="#A82848"/>
+      <stop offset="100%" stop-color="#901838"/>
+    </linearGradient>
+    <linearGradient id="lipGloss" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#FFF" stop-opacity="0.5"/>
+      <stop offset="25%" stop-color="#FFF" stop-opacity="0.1"/>
+      <stop offset="100%" stop-color="#FFF" stop-opacity="0"/>
+    </linearGradient>
+
+    <!-- ===== OJOS ===== -->
+    <radialGradient id="eyeWhiteGrad" cx="50%" cy="35%" r="65%">
+      <stop offset="0%" stop-color="#FFFFFF"/>
+      <stop offset="100%" stop-color="#F0E8F8"/>
+    </radialGradient>
+    <radialGradient id="irisGrad" cx="35%" cy="30%" r="70%">
+      <stop offset="0%" stop-color="#B888E8"/>
+      <stop offset="20%" stop-color="#A070D8"/>
+      <stop offset="45%" stop-color="#8858C8"/>
+      <stop offset="70%" stop-color="#7040B8"/>
+      <stop offset="100%" stop-color="#5828A8"/>
+    </radialGradient>
+    <radialGradient id="pupilGrad" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#0D0614"/>
+      <stop offset="100%" stop-color="#05020A"/>
+    </radialGradient>
+    <radialGradient id="highlightMain" cx="25%" cy="25%" r="60%">
+      <stop offset="0%" stop-color="#FFF" stop-opacity="1"/>
+      <stop offset="100%" stop-color="#FFF" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="highlightSec" cx="70%" cy="70%" r="50%">
+      <stop offset="0%" stop-color="#FFF" stop-opacity="0.6"/>
+      <stop offset="100%" stop-color="#FFF" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="highlightTiny" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#FFF" stop-opacity="0.8"/>
+      <stop offset="100%" stop-color="#FFF" stop-opacity="0"/>
+    </radialGradient>
+
+    <!-- ===== CABELLO NEGRO CON REFLEJOS PÚRPURA ===== -->
+    <linearGradient id="hairBase" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#0A060C"/>
+      <stop offset="25%" stop-color="#0D0812"/>
+      <stop offset="50%" stop-color="#0F0A16"/>
+      <stop offset="75%" stop-color="#0D0812"/>
+      <stop offset="100%" stop-color="#0A060C"/>
+    </linearGradient>
+    <linearGradient id="hairHighlightWarm" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#1A0E22"/>
+      <stop offset="30%" stop-color="#2A1430"/>
+      <stop offset="50%" stop-color="#3A1E44"/>
+      <stop offset="70%" stop-color="#2A1430"/>
+      <stop offset="100%" stop-color="#1A0E22"/>
+    </linearGradient>
+    <linearGradient id="hairPurpleTint" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#1A0E2A"/>
+      <stop offset="50%" stop-color="#241238"/>
+      <stop offset="100%" stop-color="#1A0E2A"/>
+    </linearGradient>
+    <linearGradient id="hairSpecular" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#2A1A3A" stop-opacity="0"/>
+      <stop offset="45%" stop-color="#4A3060" stop-opacity="0.8"/>
+      <stop offset="55%" stop-color="#5A4078" stop-opacity="1"/>
+      <stop offset="65%" stop-color="#4A3060" stop-opacity="0.8"/>
+      <stop offset="100%" stop-color="#2A1A3A" stop-opacity="0"/>
+    </linearGradient>
+
+    <!-- ===== SOMBRERO PÚRPURA CON HEBILLA DORADA ===== -->
+    <linearGradient id="hatVelvet" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#3A1A5A"/>
+      <stop offset="40%" stop-color="#2A1038"/>
+      <stop offset="70%" stop-color="#1A0828"/>
+      <stop offset="100%" stop-color="#0D0414"/>
+    </linearGradient>
+    <linearGradient id="hatVelvetLight" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#4A2068"/>
+      <stop offset="30%" stop-color="#5A2880"/>
+      <stop offset="50%" stop-color="#4A2068"/>
+      <stop offset="70%" stop-color="#3A1A5A"/>
+      <stop offset="100%" stop-color="#2A1038"/>
+    </linearGradient>
+    <linearGradient id="goldBuckle" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#FFF8D0"/>
+      <stop offset="20%" stop-color="#FFE880"/>
+      <stop offset="40%" stop-color="#FFD040"/>
+      <stop offset="60%" stop-color="#E8B020"/>
+      <stop offset="80%" stop-color="#B88010"/>
+      <stop offset="100%" stop-color="#885808"/>
+    </linearGradient>
+    <linearGradient id="goldShine" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#FFF" stop-opacity="0"/>
+      <stop offset="40%" stop-color="#FFF8D0" stop-opacity="0.8"/>
+      <stop offset="50%" stop-color="#FFF" stop-opacity="1"/>
+      <stop offset="60%" stop-color="#FFF8D0" stop-opacity="0.8"/>
+      <stop offset="100%" stop-color="#FFF" stop-opacity="0"/>
+    </linearGradient>
+
+    <!-- ===== VESTIDO NEGRO CON ACENTOS PÚRPURA ===== -->
+    <linearGradient id="dressVelvet" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#0D0612"/>
+      <stop offset="40%" stop-color="#0A040E"/>
+      <stop offset="70%" stop-color="#07030A"/>
+      <stop offset="100%" stop-color="#040206"/>
+    </linearGradient>
+    <linearGradient id="dressPurple" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#3A1A5A"/>
+      <stop offset="40%" stop-color="#2A1038"/>
+      <stop offset="70%" stop-color="#1A0828"/>
+      <stop offset="100%" stop-color="#120418"/>
+    </linearGradient>
+    <linearGradient id="dressHighlight" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#1A0E2A"/>
+      <stop offset="30%" stop-color="#2A1438"/>
+      <stop offset="50%" stop-color="#3A1848"/>
+      <stop offset="70%" stop-color="#2A1438"/>
+      <stop offset="100%" stop-color="#1A0E2A"/>
+    </linearGradient>
+
+    <!-- ===== CRISTAL PÚRPURA ===== -->
+    <radialGradient id="crystalBall" cx="50%" cy="35%" r="65%">
+      <stop offset="0%" stop-color="#FFF" stop-opacity="0.95"/>
+      <stop offset="12%" stop-color="#E8D0FF" stop-opacity="0.85"/>
+      <stop offset="30%" stop-color="#C8A0F0" stop-opacity="0.7"/>
+      <stop offset="55%" stop-color="#A070D8" stop-opacity="0.55"/>
+      <stop offset="80%" stop-color="#7A40B8" stop-opacity="0.4"/>
+      <stop offset="100%" stop-color="#5A2070" stop-opacity="0.3"/>
+    </radialGradient>
+    <radialGradient id="crystalNebula" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#FFF8D0" stop-opacity="0.9"/>
+      <stop offset="25%" stop-color="#FFE880" stop-opacity="0.7"/>
+      <stop offset="55%" stop-color="#FFD040" stop-opacity="0.5"/>
+      <stop offset="85%" stop-color="#E8B020" stop-opacity="0.3"/>
+      <stop offset="100%" stop-color="#C89010" stop-opacity="0.1"/>
+    </radialGradient>
+    <radialGradient id="crystalGlow" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#D8B0FF" stop-opacity="0.6"/>
+      <stop offset="50%" stop-color="#B880E0" stop-opacity="0.3"/>
+      <stop offset="100%" stop-color="#8050B8" stop-opacity="0"/>
+    </radialGradient>
+
+    <!-- ===== ACCESORIOS DORADOS ===== -->
+    <linearGradient id="goldAccessory" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#FFF8D0"/>
+      <stop offset="35%" stop-color="#FFE880"/>
+      <stop offset="65%" stop-color="#FFD040"/>
+      <stop offset="100%" stop-color="#E8B020"/>
+    </linearGradient>
+    <linearGradient id="goldAccessoryShine" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#FFF" stop-opacity="0"/>
+      <stop offset="50%" stop-color="#FFF8D0" stop-opacity="1"/>
+      <stop offset="100%" stop-color="#FFF" stop-opacity="0"/>
+    </linearGradient>
+
+    <!-- ===== PARTÍCULAS MÁGICAS ===== -->
+    <radialGradient id="particleGold" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#FFF8D0"/>
+      <stop offset="100%" stop-color="#FFD040" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="particlePink" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#FFD0F0"/>
+      <stop offset="100%" stop-color="#F472B6" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="sparkleGrad" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#FFF"/>
+      <stop offset="100%" stop-color="#FFF" stop-opacity="0"/>
+    </radialGradient>
+
+    <!-- ===== FILTROS ===== -->
+    <filter id="softShadow" x="-50%" y="-50%" width="200%" height="200%">
+      <feDropShadow dx="0" dy="8" stdDeviation="12" flood-color="#0A0414" flood-opacity="0.4"/>
+    </filter>
+    <filter id="deepShadow" x="-50%" y="-50%" width="200%" height="200%">
+      <feDropShadow dx="0" dy="16" stdDeviation="24" flood-color="#050208" flood-opacity="0.5"/>
+    </filter>
+    <filter id="glowMagic" x="-100%" y="-100%" width="300%" height="300%">
+      <feGaussianBlur stdDeviation="12" result="blur"/>
+      <feComposite in="SourceGraphic" in2="blur" operator="over"/>
+    </filter>
+    <filter id="innerDepth" x="-50%" y="-50%" width="200%" height="200%">
+      <feGaussianBlur stdDeviation="4" result="blur"/>
+      <feOffset dx="0" dy="2" result="offset"/>
+      <feComposite in="SourceGraphic" in2="offset" operator="over"/>
+    </filter>
+    <filter id="subsurface" x="-50%" y="-50%" width="200%" height="200%">
+      <feGaussianBlur stdDeviation="8" result="blur"/>
+      <feColorMatrix type="matrix" values="1 0 0 0 0  0 0.85 0 0 0  0 0 0.7 0 0  0 0 0 0.4 0" result="tinted"/>
+      <feComposite in="SourceGraphic" in2="tinted" operator="over" k1="0.25" k2="0.75"/>
+    </filter>
+    <filter id="rimLight" x="-50%" y="-50%" width="200%" height="200%">
+      <feGaussianBlur stdDeviation="3" result="blur"/>
+      <feColorMatrix type="matrix" values="0 0 0 1 0  0 0 0 1 0  0 0 0 1 0  0 0 0 0.4 0" result="white"/>
+      <feComposite in="SourceGraphic" in2="white" operator="arithmetic" k1="0" k2="1" k3="0.25" k4="0"/>
+    </filter>
+  </defs>
+
+  <!-- ===== GRUPO PRINCIPAL ===== -->
+  <g id="mainGroup" filter="url(#softShadow)">
+    <!-- Respiración global 6s -->
+    <animateTransform attributeName="transform" type="translate" values="0,0; 0,1.2; 0,0" dur="6s" repeatCount="indefinite" calcMode="spline" keySplines="0.4 0 0.6 1"/>
+    <animateTransform attributeName="transform" type="scale" values="1; 1.0015; 1" dur="6s" repeatCount="indefinite" calcMode="spline" keySplines="0.4 0 0.6 1" additive="sum"/>
+
+    <!-- ===== FONDO: MEDIA LUNA Y ESTRELLAS (esquina sup. izq.) ===== -->
+    <g id="backgroundElements" transform="translate(80, 80)">
+      <!-- Media luna -->
+      <path d="M-30,0 A30,30 0 1,1 30,0 A24,24 0 1,0 -30,0" fill="#FFF" opacity="0.9">
+        <animate attributeName="opacity" values="0.9;0.7;0.9" dur="4s" repeatCount="indefinite" calcMode="spline" keySplines="0.4 0 0.6 1"/>
+      </path>
+      <!-- Estrellas alrededor -->
+      <g id="bgStars" opacity="0.8">
+        <polygon points="0,-8 1,-3.5 4,-3.5 1.5,0 2.5,3 0,2 -2.5,3 -1.5,0 -4,-3.5 -1,-3.5" fill="#FFF8D0" transform="translate(-40, -30)">
+          <animate attributeName="opacity" values="0.8;0.3;0.8" dur="2.5s" repeatCount="indefinite"/>
+          <animateTransform attributeName="transform" type="rotate" values="0;360" dur="15s" repeatCount="indefinite" additive="sum"/>
+        </polygon>
+        <polygon points="0,-6 0.8,-2.5 3,-2.5 1.2,0 2,2.2 0,1.8 -2,2.2 -1.2,0 -3,-2.5 -0.8,-2.5" fill="#FFE880" transform="translate(35, -25)">
+          <animate attributeName="opacity" values="0.7;0.2;0.7" dur="3s" repeatCount="indefinite"/>
+          <animateTransform attributeName="transform" type="rotate" values="360;0" dur="12s" repeatCount="indefinite" additive="sum"/>
+        </polygon>
+        <polygon points="0,-5 0.6,-2 2.5,-2 1,0 1.5,1.8 0,1.5 -1.5,1.8 -1,0 -2.5,-2 -0.6,-2" fill="#FFF8D0" transform="translate(-20, 15)">
+          <animate attributeName="opacity" values="0.6;0.1;0.6" dur="3.5s" repeatCount="indefinite"/>
+        </polygon>
+        <polygon points="0,-7 0.5,-3 3.5,-3 1,0 2,3 0,2 -2,3 -1,0 -3.5,-3 -0.5,-3" fill="#FFE880" transform="translate(40, 20)">
+          <animate attributeName="opacity" values="0.5;0.1;0.5" dur="4s" repeatCount="indefinite"/>
+        </polygon>
+      </g>
+    </g>
+
+    <!-- ===== PIERNAS Y BOTINES ===== -->
+    <g id="legsGroup" transform="translate(350, 580)">
+      <!-- Pierna IZQUIERDA -->
+      <g id="legL" transform="translate(-55, 0)">
+        <path d="M-24,0 Q-24,35 -22,80 Q-20,115 -14,140 Q-8,165 0,180" 
+              stroke="url(#skinFaceBase)" stroke-width="48" stroke-linecap="round" fill="none"/>
+        <path d="M-24,0 Q-24,35 -22,80 Q-20,115 -14,140 Q-8,165 0,180" 
+              stroke="url(#skinFaceShadow)" stroke-width="20" stroke-linecap="round" fill="none"/>
+        <path d="M-24,0 Q-24,35 -22,80 Q-20,115 -14,140 Q-8,165 0,180" 
+              stroke="url(#skinHighlight)" stroke-width="8" stroke-linecap="round" fill="none" opacity="0.3"/>
+        <!-- Botín -->
+        <g id="bootL" transform="translate(-12, 180)">
+          <path d="M-26,0 Q-26,-8 -20,-14 Q-10,-16 0,-14 Q10,-16 20,-14 Q26,-8 26,0 L30,0 L30,34 Q30,42 18,42 Q6,42 -18,42 Q-30,42 -30,34 L-30,0 Z" 
+                fill="url(#dressVelvet)" filter="url(#innerDepth)"/>
+          <path d="M-12,34 L-12,52 L8,52 L8,34 Q8,30 0,28 Q-12,30 -12,34 Z" fill="url(#goldBuckle)" filter="url(#innerDepth)"/>
+          <path d="M-12,34 L-12,52 L-6,52 L-6,34 Z" fill="#FFF8D0" opacity="0.25"/>
+        </g>
+      </g>
+
+      <!-- Pierna DERECHA -->
+      <g id="legR" transform="translate(55, 0)">
+        <path d="M24,0 Q24,35 22,80 Q20,115 14,140 Q8,165 0,180" 
+              stroke="url(#skinFaceBase)" stroke-width="54" stroke-linecap="round" fill="none"/>
+        <path d="M24,0 Q24,35 22,80 Q20,115 14,140 Q8,165 0,180" 
+              stroke="url(#skinFaceShadow)" stroke-width="22" stroke-linecap="round" fill="none"/>
+        <path d="M24,0 Q24,35 22,80 Q20,115 14,140 Q8,165 0,180" 
+              stroke="url(#skinHighlight)" stroke-width="9" stroke-linecap="round" fill="none" opacity="0.3"/>
+        <g id="bootR" transform="translate(-12, 180)">
+          <path d="M-26,0 Q-26,-8 -20,-14 Q-10,-16 0,-14 Q10,-16 20,-14 Q26,-8 26,0 L30,0 L30,34 Q30,42 18,42 Q6,42 -18,42 Q-30,42 -30,34 L-30,0 Z" 
+                fill="url(#dressVelvet)" filter="url(#innerDepth)"/>
+          <path d="M-12,34 L-12,52 L8,52 L8,34 Q8,30 0,28 Q-12,30 -12,34 Z" fill="url(#goldBuckle)" filter="url(#innerDepth)"/>
+          <path d="M-12,34 L-12,52 L-6,52 L-6,34 Z" fill="#FFF8D0" opacity="0.25"/>
+        </g>
+      </g>
+    </g>
+
+    <!-- ===== TORSO / VESTIDO ===== -->
+    <g id="torsoGroup" transform="translate(350, 340)">
+      <!-- Cadera / cintura -->
+      <path id="hipWaist" d="M-78,0 Q-92,22 -82,62 Q-72,90 -35,108 Q8,120 42,108 Q80,90 90,62 Q100,22 88,0 Q82,-10 42,-18 Q2,-25 -35,-18 Q-72,-10 -78,0 Z" 
+            fill="url(#skinFaceBase)"/>
+      <path d="M-58,12 Q-68,30 -62,60 Q-56,80 -25,92" 
+            stroke="url(#skinFaceShadow)" stroke-width="14" stroke-linecap="round" fill="none"/>
+
+      <!-- TORSO / VESTIDO NEGRO CON ACENTOS PÚRPURA -->
+      <path id="dressTorso" d="M-80,-18 Q-95,-35 -85,-90 Q-70,-125 -28,-138 Q28,-138 70,-90 Q85,-35 80,-18 Q75,8 42,32 Q0,55 -42,32 Q-75,8 -80,-18 Z" 
+            fill="url(#dressVelvet)" filter="url(#softShadow)"/>
+      <!-- Panel púrpura central -->
+      <path d="M-24,-18 Q-30,-38 -24,-92 Q-18,-130 0,-142 Q18,-130 24,-92 Q30,-38 24,-18 Q18,6 0,28 Q-18,6 -24,-18 Z" 
+            fill="url(#dressPurple)"/>
+      <path d="M-42,-40 Q-36,-65 -20,-100" 
+            stroke="url(#dressHighlight)" stroke-width="12" stroke-linecap="round" fill="none" opacity="0.4"/>
+      <path d="M18,-40 Q24,-65 40,-100" 
+            stroke="url(#dressHighlight)" stroke-width="12" stroke-linecap="round" fill="none" opacity="0.4"/>
+
+      <!-- HOMBROS DESCUBIERTOS -->
+      <ellipse cx="-85" cy="-5" rx="18" ry="12" fill="url(#skinFaceBase)" filter="url(#subsurface)">
+        <animate attributeName="ry" values="12;11;12" dur="6s" repeatCount="indefinite" calcMode="spline" keySplines="0.4 0 0.6 1"/>
+      </ellipse>
+      <ellipse cx="85" cy="-5" rx="18" ry="12" fill="url(#skinFaceBase)" filter="url(#subsurface)">
+        <animate attributeName="ry" values="12;11;12" dur="6s" repeatCount="indefinite" calcMode="spline" keySplines="0.4 0 0.6 1"/>
+      </ellipse>
+      <ellipse cx="-85" cy="-8" rx="12" ry="7" fill="url(#skinHighlight)" opacity="0.4"/>
+      <ellipse cx="85" cy="-8" rx="12" ry="7" fill="url(#skinHighlight)" opacity="0.4"/>
+
+      <!-- COLLAR DORADO -->
+      <path d="M-50,35 Q-35,45 0,45 Q35,45 50,35" stroke="url(#goldAccessory)" stroke-width="3" fill="none" stroke-linecap="round">
+        <animate attributeName="stroke-dashoffset" values="0;-180" dur="8s" repeatCount="indefinite"/>
+      </path>
+      <!-- Colgante -->
+      <ellipse cx="0" cy="45" rx="6" ry="4" fill="url(#goldAccessory)">
+        <animate attributeName="opacity" values="1;0.7;1" dur="3s" repeatCount="indefinite"/>
+      </ellipse>
+
+      <!-- BRAZOS -->
+      <!-- Brazo IZQUIERDO -->
+      <g id="armL" transform="translate(-85, 10)">
+        <path d="M0,0 Q-18,30 -28,70 Q-34,100 -32,130" 
+              stroke="url(#skinFaceBase)" stroke-width="36" stroke-linecap="round" fill="none"/>
+        <path d="M0,0 Q-14,30 -22,70 Q-26,100 -22,130" 
+              stroke="url(#skinFaceShadow)" stroke-width="16" stroke-linecap="round" fill="none"/>
+        <path d="M0,0 Q-10,25 -14,60" 
+              stroke="url(#skinHighlight)" stroke-width="7" stroke-linecap="round" fill="none" opacity="0.4"/>
+        <!-- Mano sosteniendo cristal -->
+        <g id="handL" transform="translate(-32, 130)">
+          <path d="M0,0 Q-8,15 -12,28 Q-15,35 -10,40 Q-5,42 0,40 Q5,42 10,40 Q15,35 12,28 Q8,15 0,0 Z" 
+                fill="url(#skinFaceBase)" filter="url(#innerDepth)"/>
+          <path d="M-3,8 Q-10,20 -10,32 Q-8,36 0,34" fill="url(#skinFaceShadow)" opacity="0.4"/>
+          <path d="M-3,0 Q-6,-20 -5,-32 Q-3,-36 0,-32 Q3,-36 5,-32 Q6,-20 3,0 Z" fill="url(#skinFaceBase)"/>
+          <path d="M3,0 Q8,8 11,16 Q13,20 10,24 Q7,26 3,20 Z" fill="url(#skinFaceBase)"/>
+          <path d="M-5,0 Q-10,-12 -12,-24 Q-9,-30 -3,-28" fill="url(#skinFaceBase)" opacity="0.85"/>
+          <path d="M-7,0 Q-12,-10 -14,-20 Q-11,-26 -5,-24" fill="url(#skinFaceBase)" opacity="0.75"/>
+        </g>
+      </g>
+
+      <!-- Brazo DERECHO (en cadera) -->
+      <g id="armR" transform="translate(85, 10)">
+        <path d="M0,0 Q18,30 28,70 Q34,100 32,130 Q28,145 22,155 Q16,162 10,162" 
+              stroke="url(#skinFaceBase)" stroke-width="36" stroke-linecap="round" fill="none">
+          <animate attributeName="d" values="M0,0 Q18,30 28,70 Q34,100 32,130 Q28,145 22,155 Q16,162 10,162;
+                                           M0,0 Q22,30 34,70 Q40,100 38,130 Q32,142 26,152 Q18,160 10,158;
+                                           M0,0 Q18,30 28,70 Q34,100 32,130 Q28,145 22,155 Q16,162 10,162" 
+                 dur="6s" repeatCount="indefinite" calcMode="spline" keySplines="0.4 0 0.6 1"/>
+        </path>
+        <path d="M0,0 Q14,30 22,70 Q26,100 22,130 Q20,145 16,155 Q12,162 6,162" 
+              stroke="url(#skinFaceShadow)" stroke-width="16" stroke-linecap="round" fill="none">
+          <animate attributeName="d" values="M0,0 Q14,30 22,70 Q26,100 22,130 Q20,145 16,155 Q12,162 6,162;
+                                           M0,0 Q18,30 28,70 Q32,100 28,130 Q24,142 18,152 Q14,160 6,158;
+                                           M0,0 Q14,30 22,70 Q26,100 22,130 Q20,145 16,155 Q12,162 6,162" 
+                 dur="6s" repeatCount="indefinite" calcMode="spline" keySplines="0.4 0 0.6 1"/>
+        </path>
+        <path d="M0,0 Q10,25 14,60" 
+              stroke="url(#skinHighlight)" stroke-width="7" stroke-linecap="round" fill="none" opacity="0.4">
+          <animate attributeName="d" values="M0,0 Q10,25 14,60; M0,0 Q12,25 17,60; M0,0 Q10,25 14,60" dur="6s" repeatCount="indefinite" calcMode="spline" keySplines="0.4 0 0.6 1"/>
+        </path>
+        <g id="handR" transform="translate(22, 162)">
+          <path d="M0,0 Q-10,15 -15,30 Q-18,38 -12,44 Q-5,48 3,46 Q10,42 14,34 Q8,24 0,0 Z" 
+                fill="url(#skinFaceBase)" filter="url(#innerDepth)">
+            <animateTransform attributeName="transform" type="rotate" values="0;4;0" dur="6s" repeatCount="indefinite" calcMode="spline" keySplines="0.4 0 0.6 1" additive="sum"/>
+          </path>
+          <path d="M-3,8 Q-12,20 -12,32 Q-8,38 0,36" fill="url(#skinFaceShadow)" opacity="0.4"/>
+        </g>
+      </g>
+    </g>
+
+    <!-- ===== FALDA ===== -->
+    <g id="skirtGroup" transform="translate(250, 440)">
+      <path id="skirtMain" d="M-80,0 Q-108,50 -98,130 Q-82,175 0,185 Q82,175 98,130 Q108,50 80,0 Z" 
+            fill="url(#dressVelvet)">
+        <animate attributeName="d" values="M-80,0 Q-108,50 -98,130 Q-82,175 0,185 Q82,175 98,130 Q108,50 80,0 Z;
+                                         M-80,0 Q-112,48 -102,128 Q-85,172 0,182 Q85,172 102,128 Q112,48 80,0 Z;
+                                         M-80,0 Q-108,50 -98,130 Q-82,175 0,185 Q82,175 98,130 Q108,50 80,0 Z" 
+               dur="6s" repeatCount="indefinite" calcMode="spline" keySplines="0.4 0 0.6 1"/>
+      </path>
+      <path d="M-70,15 Q-90,60 -80,120 Q-60,150 0,160 Q60,150 80,120 Q90,60 70,15 Z" 
+            fill="url(#dressPurple)" opacity="0.35"/>
+    </g>
+
+    <!-- ===== CUELLO Y CABEZA ===== -->
+    <g id="headGroup" transform="translate(350, 140)">
+      <!-- Cuello -->
+      <path d="M-20,0 Q-22,25 -18,55 Q-14,68 -8,72" stroke="url(#skinFaceBase)" stroke-width="36" stroke-linecap="round" fill="none"/>
+      <path d="M-20,0 Q-22,25 -18,55 Q-14,68 -8,72" stroke="url(#skinFaceShadow)" stroke-width="14" stroke-linecap="round" fill="none"/>
+      <path d="M20,0 Q22,25 18,55 Q14,68 8,72" stroke="url(#skinFaceBase)" stroke-width="36" stroke-linecap="round" fill="none"/>
+      <path d="M20,0 Q22,25 18,55 Q14,68 8,72" stroke="url(#skinFaceShadow)" stroke-width="14" stroke-linecap="round" fill="none"/>
+
+      <!-- ROSTRO BASE -->
+      <ellipse id="faceBase" cx="0" cy="62" rx="72" ry="82" fill="url(#skinFaceBase)" filter="url(#subsurface)">
+        <animate attributeName="ry" values="82;80;82" dur="6s" repeatCount="indefinite" calcMode="spline" keySplines="0.4 0 0.6 1"/>
+        <animate attributeName="cy" values="62;63;62" dur="6s" repeatCount="indefinite" calcMode="spline" keySplines="0.4 0 0.6 1"/>
+      </ellipse>
+      <path d="M-58,100 Q-45,135 0,145 Q45,135 58,100" fill="url(#skinFaceShadow)" opacity="0.5"/>
+      <ellipse cx="-52" cy="82" rx="14" ry="9" fill="url(#skinHighlight)" opacity="0.3"/>
+      <ellipse cx="52" cy="82" rx="14" ry="9" fill="url(#skinHighlight)" opacity="0.3"/>
+
+      <!-- MEJILLAS -->
+      <ellipse id="cheekL" cx="-52" cy="85" rx="18" ry="12" fill="url(#cheekBlush)" opacity="0.4">
+        <animate attributeName="rx" values="18;20;18" dur="6s" repeatCount="indefinite" calcMode="spline" keySplines="0.4 0 0.6 1"/>
+        <animate attributeName="opacity" values="0.4;0.55;0.4" dur="6s" repeatCount="indefinite" calcMode="spline" keySplines="0.4 0 0.6 1"/>
+      </ellipse>
+      <ellipse id="cheekR" cx="52" cy="85" rx="18" ry="12" fill="url(#cheekBlush)" opacity="0.4">
+        <animate attributeName="rx" values="18;20;18" dur="6s" repeatCount="indefinite" calcMode="spline" keySplines="0.4 0 0.6 1"/>
+        <animate attributeName="opacity" values="0.4;0.55;0.4" dur="6s" repeatCount="indefinite" calcMode="spline" keySplines="0.4 0 0.6 1"/>
+      </ellipse>
+
+      <!-- ===== OJOS ===== -->
+      <g id="eyesGroup">
+        <!-- OJO IZQUIERDO -->
+        <g id="eyeL" transform="translate(-44, 40)">
+          <ellipse class="eyeWhite" cx="0" cy="0" rx="28" ry="30" fill="url(#eyeWhiteGrad)">
+            <animate attributeName="ry" values="30;2;30" dur="5.5s" repeatCount="indefinite" keyTimes="0;0.035;1" calcMode="spline" keySplines="0.4 0 0.6 1"/>
+          </ellipse>
+          <path d="M-28,0 Q0,-10 28,0 Q0,-5 0,0" fill="#0A060C" opacity="0.25"/>
+          <circle class="eyeIris" cx="0" cy="0" r="19" fill="url(#irisGrad)">
+            <animate attributeName="r" values="19;1;19" dur="5.5s" repeatCount="indefinite" keyTimes="0;0.035;1" calcMode="spline" keySplines="0.4 0 0.6 1"/>
+            <animate attributeName="cx" values="0;1.5;-1;0" dur="7s" repeatCount="indefinite" calcMode="spline" keySplines="0.4 0 0.6 1"/>
+          </circle>
+          <circle cx="0" cy="0" r="19.5" fill="none" stroke="#0A060C" stroke-width="1.5" opacity="0.3">
+            <animate attributeName="r" values="19.5;1;19.5" dur="5.5s" repeatCount="indefinite" keyTimes="0;0.035;1" calcMode="spline" keySplines="0.4 0 0.6 1"/>
+          </circle>
+          <circle class="pupil" cx="0" cy="0" r="9.5" fill="url(#pupilGrad)">
+            <animate attributeName="r" values="9.5;0.5;9.5" dur="5.5s" repeatCount="indefinite" keyTimes="0;0.035;1" calcMode="spline" keySplines="0.4 0 0.6 1"/>
+            <animate attributeName="cx" values="0;1.5;-1;0" dur="7s" repeatCount="indefinite" calcMode="spline" keySplines="0.4 0 0.6 1"/>
+          </circle>
+          <circle class="highlight" cx="-8" cy="-9" r="5" fill="url(#highlightMain)">
+            <animate attributeName="opacity" values="1;0;1" dur="5.5s" repeatCount="indefinite" keyTimes="0;0.035;1"/>
+          </circle>
+          <circle class="highlight" cx="6" cy="6" r="3" fill="url(#highlightSec)">
+            <animate attributeName="opacity" values="0.7;0;0.7" dur="5.5s" repeatCount="indefinite" keyTimes="0;0.035;1"/>
+          </circle>
+          <circle class="highlight" cx="10" cy="-5" r="2" fill="url(#highlightTiny)">
+            <animate attributeName="opacity" values="0.8;0;0.8" dur="5.5s" repeatCount="indefinite" keyTimes="0;0.035;1"/>
+          </circle>
+          <!-- Pestañas (9 fibras) -->
+          <g stroke="#0A060C" stroke-width="2.8" stroke-linecap="round" fill="none">
+            <path d="M-26,-30 Q-16,-50 -6,-32">
+              <animate attributeName="d" values="M-26,-30 Q-16,-50 -6,-32; M-26,-2 Q-16,-2 -6,-2; M-26,-30 Q-16,-50 -6,-32" dur="5.5s" repeatCount="indefinite" keyTimes="0;0.035;1" calcMode="spline" keySplines="0.4 0 0.6 1"/>
+            </path>
+            <path d="M-22,-30 Q-12,-53 -2,-32">
+              <animate attributeName="d" values="M-22,-30 Q-12,-53 -2,-32; M-22,-2 Q-12,-2 -2,-2; M-22,-30 Q-12,-53 -2,-32" dur="5.5s" repeatCount="indefinite" keyTimes="0;0.035;1" calcMode="spline" keySplines="0.4 0 0.6 1"/>
+            </path>
+            <path d="M-18,-30 Q-8,-56 2,-32">
+              <animate attributeName="d" values="M-18,-30 Q-8,-56 2,-32; M-18,-2 Q-8,-2 2,-2; M-18,-30 Q-8,-56 2,-32" dur="5.5s" repeatCount="indefinite" keyTimes="0;0.035;1" calcMode="spline" keySplines="0.4 0 0.6 1"/>
+            </path>
+            <path d="M-14,-30 Q-4,-58 6,-32">
+              <animate attributeName="d" values="M-14,-30 Q-4,-58 6,-32; M-14,-2 Q-4,-2 6,-2; M-14,-30 Q-4,-58 6,-32" dur="5.5s" repeatCount="indefinite" keyTimes="0;0.035;1" calcMode="spline" keySplines="0.4 0 0.6 1"/>
+            </path>
+            <path d="M-10,-30 Q0,-60 10,-32">
+              <animate attributeName="d" values="M-10,-30 Q0,-60 10,-32; M-10,-2 Q0,-2 10,-2; M-10,-30 Q0,-60 10,-32" dur="5.5s" repeatCount="indefinite" keyTimes="0;0.035;1" calcMode="spline" keySplines="0.4 0 0.6 1"/>
+            </path>
+            <path d="M-6,-30 Q4,-60 14,-32">
+              <animate attributeName="d" values="M-6,-30 Q4,-60 14,-32; M-6,-2 Q4,-2 14,-2; M-6,-30 Q4,-60 14,-32" dur="5.5s" repeatCount="indefinite" keyTimes="0;0.035;1" calcMode="spline" keySplines="0.4 0 0.6 1"/>
+            </path>
+            <path d="M-2,-30 Q8,-58 18,-32">
+              <animate attributeName="d" values="M-2,-30 Q8,-58 18,-32; M-2,-2 Q8,-2 18,-2; M-2,-30 Q8,-58 18,-32" dur="5.5s" repeatCount="indefinite" keyTimes="0;0.035;1" calcMode="spline" keySplines="0.4 0 0.6 1"/>
+            </path>
+            <path d="M2,-30 Q12,-56 22,-32">
+              <animate attributeName="d" values="M2,-30 Q12,-56 22,-32; M2,-2 Q12,-2 22,-2; M2,-30 Q12,-56 22,-32" dur="5.5s" repeatCount="indefinite" keyTimes="0;0.035;1" calcMode="spline" keySplines="0.4 0 0.6 1"/>
+            </path>
+            <path d="M6,-30 Q16,-54 26,-32">
+              <animate attributeName="d" values="M6,-30 Q16,-54 26,-32; M6,-2 Q16,-2 26,-2; M6,-30 Q16,-54 26,-32" dur="5.5s" repeatCount="indefinite" keyTimes="0;0.035;1" calcMode="spline" keySplines="0.4 0 0.6 1"/>
+            </path>
+          </g>
+          <g stroke="#0A060C" stroke-width="1.8" stroke-linecap="round" fill="none" opacity="0.55">
+            <path d="M-22,30 Q-12,45 -4,30"/>
+            <path d="M-12,30 Q-2,48 6,30"/>
+            <path d="M-4,30 Q6,45 14,30"/>
+            <path d="M6,30 Q14,45 22,30"/>
+          </g>
+        </g>
+
+        <!-- OJO DERECHO -->
+        <g id="eyeR" transform="translate(44, 40)">
+          <ellipse class="eyeWhite" cx="0" cy="0" rx="28" ry="30" fill="url(#eyeWhiteGrad)">
+            <animate attributeName="ry" values="30;2;30" dur="5.5s" repeatCount="indefinite" keyTimes="0;0.035;1" calcMode="spline" keySplines="0.4 0 0.6 1"/>
+          </ellipse>
+          <path d="M-28,0 Q0,-10 28,0 Q0,-5 0,0" fill="#0A060C" opacity="0.25"/>
+          <circle class="eyeIris" cx="0" cy="0" r="19" fill="url(#irisGrad)">
+            <animate attributeName="r" values="19;1;19" dur="5.5s" repeatCount="indefinite" keyTimes="0;0.035;1" calcMode="spline" keySplines="0.4 0 0.6 1"/>
+            <animate attributeName="cx" values="0;1.5;-1;0" dur="7s" repeatCount="indefinite" calcMode="spline" keySplines="0.4 0 0.6 1"/>
+          </circle>
+          <circle cx="0" cy="0" r="19.5" fill="none" stroke="#0A060C" stroke-width="1.5" opacity="0.3">
+            <animate attributeName="r" values="19.5;1;19.5" dur="5.5s" repeatCount="indefinite" keyTimes="0;0.035;1" calcMode="spline" keySplines="0.4 0 0.6 1"/>
+          </circle>
+          <circle class="pupil" cx="0" cy="0" r="9.5" fill="url(#pupilGrad)">
+            <animate attributeName="r" values="9.5;0.5;9.5" dur="5.5s" repeatCount="indefinite" keyTimes="0;0.035;1" calcMode="spline" keySplines="0.4 0 0.6 1"/>
+            <animate attributeName="cx" values="0;1.5;-1;0" dur="7s" repeatCount="indefinite" calcMode="spline" keySplines="0.4 0 0.6 1"/>
+          </circle>
+          <circle class="highlight" cx="-8" cy="-9" r="5" fill="url(#highlightMain)">
+            <animate attributeName="opacity" values="1;0;1" dur="5.5s" repeatCount="indefinite" keyTimes="0;0.035;1"/>
+          </circle>
+          <circle class="highlight" cx="6" cy="6" r="3" fill="url(#highlightSec)">
+            <animate attributeName="opacity" values="0.7;0;0.7" dur="5.5s" repeatCount="indefinite" keyTimes="0;0.035;1"/>
+          </circle>
+          <circle class="highlight" cx="10" cy="-5" r="2" fill="url(#highlightTiny)">
+            <animate attributeName="opacity" values="0.8;0;0.8" dur="5.5s" repeatCount="indefinite" keyTimes="0;0.035;1"/>
+          </circle>
+          <g stroke="#0A060C" stroke-width="2.8" stroke-linecap="round" fill="none">
+            <path d="M-26,-30 Q-16,-50 -6,-32">
+              <animate attributeName="d" values="M-26,-30 Q-16,-50 -6,-32; M-26,-2 Q-16,-2 -6,-2; M-26,-30 Q-16,-50 -6,-32" dur="5.5s" repeatCount="indefinite" keyTimes="0;0.035;1" calcMode="spline" keySplines="0.4 0 0.6 1"/>
+            </path>
+            <path d="M-22,-30 Q-12,-53 -2,-32">
+              <animate attributeName="d" values="M-22,-30 Q-12,-53 -2,-32; M-22,-2 Q-12,-2 -2,-2; M-22,-30 Q-12,-53 -2,-32" dur="5.5s" repeatCount="indefinite" keyTimes="0;0.035;1" calcMode="spline" keySplines="0.4 0 0.6 1"/>
+            </path>
+            <path d="M-18,-30 Q-8,-56 2,-32">
+              <animate attributeName="d" values="M-18,-30 Q-8,-56 2,-32; M-18,-2 Q-8,-2 2,-2; M-18,-30 Q-8,-56 2,-32" dur="5.5s" repeatCount="indefinite" keyTimes="0;0.035;1" calcMode="spline" keySplines="0.4 0 0.6 1"/>
+            </path>
+            <path d="M-14,-30 Q-4,-58 6,-32">
+              <animate attributeName="d" values="M-14,-30 Q-4,-58 6,-32; M-14,-2 Q-4,-2 6,-2; M-14,-30 Q-4,-58 6,-32" dur="5.5s" repeatCount="indefinite" keyTimes="0;0.035;1" calcMode="spline" keySplines="0.4 0 0.6 1"/>
+            </path>
+            <path d="M-10,-30 Q0,-60 10,-32">
+              <animate attributeName="d" values="M-10,-30 Q0,-60 10,-32; M-10,-2 Q0,-2 10,-2; M-10,-30 Q0,-60 10,-32" dur="5.5s" repeatCount="indefinite" keyTimes="0;0.035;1" calcMode="spline" keySplines="0.4 0 0.6 1"/>
+            </path>
+            <path d="M-6,-30 Q4,-60 14,-32">
+              <animate attributeName="d" values="M-6,-30 Q4,-60 14,-32; M-6,-2 Q4,-2 14,-2; M-6,-30 Q4,-60 14,-32" dur="5.5s" repeatCount="indefinite" keyTimes="0;0.035;1" calcMode="spline" keySplines="0.4 0 0.6 1"/>
+            </path>
+            <path d="M-2,-30 Q8,-58 18,-32">
+              <animate attributeName="d" values="M-2,-30 Q8,-58 18,-32; M-2,-2 Q8,-2 18,-2; M-2,-30 Q8,-58 18,-32" dur="5.5s" repeatCount="indefinite" keyTimes="0;0.035;1" calcMode="spline" keySplines="0.4 0 0.6 1"/>
+            </path>
+            <path d="M2,-30 Q12,-56 22,-32">
+              <animate attributeName="d" values="M2,-30 Q12,-56 22,-32; M2,-2 Q12,-2 22,-2; M2,-30 Q12,-56 22,-32" dur="5.5s" repeatCount="indefinite" keyTimes="0;0.035;1" calcMode="spline" keySplines="0.4 0 0.6 1"/>
+            </path>
+            <path d="M6,-30 Q16,-54 26,-32">
+              <animate attributeName="d" values="M6,-30 Q16,-54 26,-32; M6,-2 Q16,-2 26,-2; M6,-30 Q16,-54 26,-32" dur="5.5s" repeatCount="indefinite" keyTimes="0;0.035;1" calcMode="spline" keySplines="0.4 0 0.6 1"/>
+            </path>
+          </g>
+          <g stroke="#0A060C" stroke-width="1.8" stroke-linecap="round" fill="none" opacity="0.55">
+            <path d="M-22,30 Q-12,45 -4,30"/>
+            <path d="M-12,30 Q-2,48 6,30"/>
+            <path d="M-4,30 Q6,45 14,30"/>
+            <path d="M6,30 Q14,45 22,30"/>
+          </g>
+        </g>
+      </g>
+
+      <!-- CEJAS -->
+      <g id="browsGroup" stroke="#0A060C" stroke-width="3.2" stroke-linecap="round" fill="none">
+        <path id="browL" d="M-62,22 Q-44,0 -26,22">
+          <animate attributeName="d" values="M-62,22 Q-44,0 -26,22; M-62,22 Q-44,6 -26,22; M-62,22 Q-44,0 -26,22" dur="5s" repeatCount="indefinite" calcMode="spline" keySplines="0.4 0 0.6 1"/>
+        </path>
+        <path id="browR" d="M26,22 Q44,0 62,22">
+          <animate attributeName="d" values="M26,22 Q44,0 62,22; M26,22 Q44,6 62,22; M26,22 Q44,0 62,22" dur="5s" repeatCount="indefinite" calcMode="spline" keySplines="0.4 0 0.6 1"/>
+        </path>
+      </g>
+
+      <!-- NARIZ -->
+      <path id="nose" d="M-3,75 Q0,82 3,75" fill="none" stroke="#D8B8A0" stroke-width="1.8" stroke-linecap="round" opacity="0.55">
+        <animate attributeName="d" values="M-3,75 Q0,82 3,75; M-3,75 Q0,84 3,75; M-3,75 Q0,82 3,75" dur="6s" repeatCount="indefinite" calcMode="spline" keySplines="0.4 0 0.6 1"/>
+      </path>
+      <path d="M-2,78 Q0,81 2,78" fill="none" stroke="#FFE0D0" stroke-width="1" stroke-linecap="round" opacity="0.35"/>
+
+      <!-- LABIOS -->
+      <g id="mouthGroup">
+        <path id="mouthUpperShadow" d="M-32,100 Q-18,110 0,108 Q18,110 32,100" fill="#A82048" opacity="0.35"/>
+        <path id="mouthUpper" d="M-32,100 Q-18,110 0,108 Q18,110 32,100 Q18,105 0,104 Q-18,105 -32,100 Z" fill="url(#lipGrad)">
+          <animate attributeName="d" values="M-32,100 Q-18,110 0,108 Q18,110 32,100 Q18,105 0,104 Q-18,105 -32,100 Z;
+                                           M-34,99 Q-19,111 0,109 Q19,111 34,99 Q19,106 0,105 Q-19,106 -34,99 Z;
+                                           M-32,100 Q-18,110 0,108 Q18,110 32,100 Q18,105 0,104 Q-18,105 -32,100 Z" 
+                 dur="4.5s" repeatCount="indefinite" calcMode="spline" keySplines="0.4 0 0.6 1"/>
+        </path>
+        <path id="mouthLower" d="M-35,108 Q-18,118 0,116 Q18,118 35,108 Q18,113 0,112 Q-18,113 -35,108 Z" fill="url(#lipGrad)">
+          <animate attributeName="d" values="M-35,108 Q-18,118 0,116 Q18,118 35,108 Q18,113 0,112 Q-18,113 -35,108 Z;
+                                           M-37,107 Q-20,119 0,117 Q20,119 37,107 Q20,114 0,113 Q-20,114 -37,107 Z;
+                                           M-35,108 Q-18,118 0,116 Q18,118 35,108 Q18,113 0,112 Q-18,113 -35,108 Z" 
+                 dur="4.5s" repeatCount="indefinite" calcMode="spline" keySplines="0.4 0 0.6 1"/>
+        </path>
+        <path id="lipGlossUpper" d="M-32,100 Q-18,105 0,104 Q18,105 32,100 Q18,102 0,101 Q-18,102 -32,100 Z" fill="url(#lipGloss)" opacity="0.7"/>
+        <path id="lipGlossLower" d="M-35,108 Q-18,112 0,111 Q18,112 35,108 Q18,109 0,108 Q-18,109 -35,108 Z" fill="url(#lipGloss)" opacity="0.5"/>
+        <path d="M-32,100 Q-24,104 -18,103" fill="none" stroke="#FFF" stroke-width="0.6" opacity="0.35"/>
+        <path d="M32,100 Q24,104 18,103" fill="none" stroke="#FFF" stroke-width="0.6" opacity="0.35"/>
+      </g>
+
+      <!-- CABELLO NEGRO LARGO -->
+      <path id="hairBack" d="M-140,-50 Q-175,-95 -155,-180 Q-110,-220 0,-200 Q110,-220 155,-180 Q175,-95 140,-50 Q160,30 110,75 Q0,115 -110,75 Q-160,30 -140,-50 Z" 
+            fill="url(#hairBase)" filter="url(#softShadow)">
+        <animate attributeName="d" values="M-140,-50 Q-175,-95 -155,-180 Q-110,-220 0,-200 Q110,-220 155,-180 Q175,-95 140,-50 Q160,30 110,75 Q0,115 -110,75 Q-160,30 -140,-50 Z;
+                                         M-140,-50 Q-180,-97 -157,-182 Q-112,-222 0,-202 Q112,-222 157,-182 Q180,-97 140,-50 Q162,32 112,77 Q0,117 -112,77 Q-162,32 -140,-50 Z;
+                                         M-140,-50 Q-175,-95 -155,-180 Q-110,-220 0,-200 Q110,-220 155,-180 Q175,-95 140,-50 Q160,30 110,75 Q0,115 -110,75 Q-160,30 -140,-50 Z" 
+               dur="6s" repeatCount="indefinite" calcMode="spline" keySplines="0.4 0 0.6 1"/>
+      </path>
+      <path d="M-120,-70 Q-145,-105 -125,-160 Q-90,-180 0,-170 Q90,-180 125,-160 Q145,-105 120,-70" 
+            fill="url(#hairPurpleTint)" opacity="0.25">
+        <animate attributeName="opacity" values="0.25;0.45;0.25" dur="6s" repeatCount="indefinite" calcMode="spline" keySplines="0.4 0 0.6 1"/>
+      </path>
+      <path d="M-110,-60 Q-130,-85 -115,-140" 
+            fill="none" stroke="url(#hairSpecular)" stroke-width="5" stroke-linecap="round" opacity="0.5">
+        <animate attributeName="opacity" values="0.5;0.8;0.5" dur="6s" repeatCount="indefinite" calcMode="spline" keySplines="0.4 0 0.6 1"/>
+      </path>
+      <path d="M110,-60 Q130,-85 115,-140" 
+            fill="none" stroke="url(#hairSpecular)" stroke-width="5" stroke-linecap="round" opacity="0.5">
+        <animate attributeName="opacity" values="0.5;0.8;0.5" dur="6s" repeatCount="indefinite" calcMode="spline" keySplines="0.4 0 0.6 1" begin="3s"/>
+      </path>
+
+      <!-- Flequillo -->
+      <path id="bangs" d="M-78,-55 Q-88,-110 -25,-120 Q0,-125 25,-120 Q88,-110 78,-55 Q60,-20 0,-30 Q-60,-20 -78,-55 Z" 
+            fill="url(#hairBase)">
+        <animate attributeName="d" values="M-78,-55 Q-88,-110 -25,-120 Q0,-125 25,-120 Q88,-110 78,-55 Q60,-20 0,-30 Q-60,-20 -78,-55 Z;
+                                         M-78,-55 Q-90,-112 -27,-122 Q0,-127 27,-122 Q90,-112 78,-55 Q62,-18 0,-28 Q-62,-18 -78,-55 Z;
+                                         M-78,-55 Q-88,-110 -25,-120 Q0,-125 25,-120 Q88,-110 78,-55 Q60,-20 0,-30 Q-60,-20 -78,-55 Z" 
+               dur="6s" repeatCount="indefinite" calcMode="spline" keySplines="0.4 0 0.6 1"/>
+      </path>
+      <path d="M-65,-50 Q-75,-95 -20,-105 Q0,-110 20,-105 Q75,-95 65,-50" 
+            fill="url(#hairHighlightWarm)" opacity="0.3">
+        <animate attributeName="opacity" values="0.3;0.5;0.3" dur="6s" repeatCount="indefinite" calcMode="spline" keySplines="0.4 0 0.6 1"/>
+      </path>
+
+      <!-- Mechones laterales IZQ -->
+      <g id="hairSideL">
+        <path id="hairStrandL1" d="M-88,-25 Q-125,20 -138,75 Q-130,115 -105,145" 
+              fill="none" stroke="url(#hairBase)" stroke-width="16" stroke-linecap="round" opacity="0.9">
+          <animate attributeName="d" values="M-88,-25 Q-125,20 -138,75 Q-130,115 -105,145;
+                                           M-88,-25 Q-130,15 -142,70 Q-135,110 -110,140;
+                                           M-88,-25 Q-125,20 -138,75 Q-130,115 -105,145" 
+                 dur="5s" repeatCount="indefinite" calcMode="spline" keySplines="0.4 0 0.6 1"/>
+        </path>
+        <path id="hairStrandL2" d="M-98,-15 Q-140,10 -152,65 Q-140,105 -115,135" 
+              fill="none" stroke="url(#hairBase)" stroke-width="12" stroke-linecap="round" opacity="0.7">
+          <animate attributeName="d" values="M-98,-15 Q-140,10 -152,65 Q-140,105 -115,135;
+                                           M-98,-15 Q-143,5 -155,60 Q-143,100 -118,130;
+                                           M-98,-15 Q-140,10 -152,65 Q-140,105 -115,135" 
+                 dur="5s" repeatCount="indefinite" calcMode="spline" keySplines="0.4 0 0.6 1" begin="0.6s"/>
+        </path>
+        <path id="hairStrandL3" d="M-108,-5 Q-155,5 -165,55 Q-150,95 -125,125" 
+              fill="none" stroke="url(#hairBase)" stroke-width="9" stroke-linecap="round" opacity="0.55">
+          <animate attributeName="d" values="M-108,-5 Q-155,5 -165,55 Q-150,95 -125,125;
+                                           M-108,-5 Q-158,0 -168,50 Q-153,90 -128,120;
+                                           M-108,-5 Q-155,5 -165,55 Q-150,95 -125,125" 
+                 dur="5s" repeatCount="indefinite" calcMode="spline" keySplines="0.4 0 0.6 1" begin="1.2s"/>
+        </path>
+      </g>
+
+      <!-- Mechones laterales DER -->
+      <g id="hairSideR">
+        <path id="hairStrandR1" d="M88,-25 Q125,20 138,75 Q130,115 105,145" 
+              fill="none" stroke="url(#hairBase)" stroke-width="16" stroke-linecap="round" opacity="0.9">
+          <animate attributeName="d" values="M88,-25 Q125,20 138,75 Q130,115 105,145;
+                                           M88,-25 Q130,15 142,70 Q135,110 110,140;
+                                           M88,-25 Q125,20 138,75 Q130,115 105,145" 
+                 dur="5s" repeatCount="indefinite" calcMode="spline" keySplines="0.4 0 0.6 1"/>
+        </path>
+        <path id="hairStrandR2" d="M98,-15 Q140,10 152,65 Q140,105 115,135" 
+              fill="none" stroke="url(#hairBase)" stroke-width="12" stroke-linecap="round" opacity="0.7">
+          <animate attributeName="d" values="M98,-15 Q140,10 152,65 Q140,105 115,135;
+                                           M98,-15 Q143,5 155,60 Q143,100 118,130;
+                                           M98,-15 Q140,10 152,65 Q140,105 115,135" 
+                 dur="5s" repeatCount="indefinite" calcMode="spline" keySplines="0.4 0 0.6 1" begin="0.6s"/>
+        </path>
+        <path id="hairStrandR3" d="M108,-5 Q155,5 165,55 Q150,95 125,125" 
+              fill="none" stroke="url(#hairBase)" stroke-width="9" stroke-linecap="round" opacity="0.55">
+          <animate attributeName="d" values="M108,-5 Q155,5 165,55 Q150,95 125,125;
+                                           M108,-5 Q158,0 168,50 Q153,90 128,120;
+                                           M108,-5 Q155,5 165,55 Q150,95 125,125" 
+                 dur="5s" repeatCount="indefinite" calcMode="spline" keySplines="0.4 0 0.6 1" begin="1.2s"/>
+        </path>
+      </g>
+
+      <!-- Flequillo -->
+      <path id="bangs" d="M-78,-55 Q-88,-110 -25,-120 Q0,-125 25,-120 Q88,-110 78,-55 Q60,-20 0,-30 Q-60,-20 -78,-55 Z" 
+            fill="url(#hairBase)">
+        <animate attributeName="d" values="M-78,-55 Q-88,-110 -25,-120 Q0,-125 25,-120 Q88,-110 78,-55 Q60,-20 0,-30 Q-60,-20 -78,-55 Z;
+                                         M-78,-55 Q-90,-112 -27,-122 Q0,-127 27,-122 Q90,-112 78,-55 Q62,-18 0,-28 Q-62,-18 -78,-55 Z;
+                                         M-78,-55 Q-88,-110 -25,-120 Q0,-125 25,-120 Q88,-110 78,-55 Q60,-20 0,-30 Q-60,-20 -78,-55 Z" 
+               dur="6s" repeatCount="indefinite" calcMode="spline" keySplines="0.4 0 0.6 1"/>
+      </path>
+      <path d="M-65,-50 Q-75,-95 -20,-105 Q0,-110 20,-105 Q75,-95 65,-50" 
+            fill="url(#hairHighlightWarm)" opacity="0.3">
+        <animate attributeName="opacity" values="0.3;0.5;0.3" dur="6s" repeatCount="indefinite" calcMode="spline" keySplines="0.4 0 0.6 1"/>
+      </path>
+
+      <!-- SOMBRERO PÚRPURA CON HEBILLA DORADA -->
+      <g id="hatGroup" transform="translate(0, -135)">
+        <ellipse cx="0" cy="-12" rx="88" ry="11" fill="#050308" opacity="0.25"/>
+        
+        <path id="hatBrim" d="M-205,-10 Q-125,20 0,20 Q125,20 205,-10 L195,10 Q115,38 0,38 Q-115,38 -195,10 Z" 
+              fill="url(#hatVelvet)" filter="url(#softShadow)">
+          <animateTransform attributeName="transform" type="rotate" values="-2.5;2.5;-2.5" dur="7s" repeatCount="indefinite" calcMode="spline" keySplines="0.4 0 0.6 1" additive="sum"/>
+          <animate attributeName="d" values="M-205,-10 Q-125,20 0,20 Q125,20 205,-10 L195,10 Q115,38 0,38 Q-115,38 -195,10 Z;
+                                           M-205,-10 Q-123,22 0,22 Q123,22 205,-10 L195,12 Q117,40 0,40 Q-117,40 -195,12 Z;
+                                           M-205,-10 Q-125,20 0,20 Q125,20 205,-10 L195,10 Q115,38 0,38 Q-115,38 -195,10 Z" 
+                 dur="7s" repeatCount="indefinite" calcMode="spline" keySplines="0.4 0 0.6 1"/>
+        </path>
+        <path d="M-185,-3 Q-105,17 0,17 Q105,17 185,-3" fill="url(#hatVelvetLight)" opacity="0.3"/>
+
+        <path id="hatCrown" d="M-80,-10 Q-95,-195 0,-250 Q95,-195 80,-10 Z" 
+              fill="url(#hatVelvet)" filter="url(#softShadow)">
+          <animateTransform attributeName="transform" type="rotate" values="-2.5;2.5;-2.5" dur="7s" repeatCount="indefinite" calcMode="spline" keySplines="0.4 0 0.6 1" additive="sum"/>
+          <animate attributeName="d" values="M-80,-10 Q-95,-195 0,-250 Q95,-195 80,-10 Z;
+                                           M-80,-10 Q-97,-197 0,-252 Q97,-197 80,-10 Z;
+                                           M-80,-10 Q-95,-195 0,-250 Q95,-195 80,-10 Z" 
+                 dur="7s" repeatCount="indefinite" calcMode="spline" keySplines="0.4 0 0.6 1"/>
+        </path>
+        <path d="M-60,-10 Q-68,-160 0,-215 Q68,-160 60,-10 Z" fill="url(#hatVelvetLight)" opacity="0.4"/>
+
+        <path id="hatBandMain" d="M-100,-10 Q-60,8 0,8 Q60,8 100,-10 L95,-30 Q55,-12 0,-12 Q-55,-12 -95,-30 Z" 
+              fill="#4A2068" filter="url(#innerDepth)">
+          <animateTransform attributeName="transform" type="rotate" values="-2.5;2.5;-2.5" dur="7s" repeatCount="indefinite" calcMode="spline" keySplines="0.4 0 0.6 1" additive="sum"/>
+        </path>
+        <path d="M-90,-8 Q-50,4 0,4 Q50,4 90,-8" fill="#5A2880" opacity="0.5"/>
+
+        <g id="hatBuckle" transform="translate(0, -18)">
+          <rect x="-20" y="-20" width="40" height="26" rx="4" fill="url(#goldBuckle)" filter="url(#glowMagic)">
+            <animate attributeName="y" values="-20;-22;-20" dur="3s" repeatCount="indefinite" calcMode="spline" keySplines="0.4 0 0.6 1"/>
+          </rect>
+          <rect x="-8" y="-16" width="16" height="10" rx="2" fill="#0A060C">
+            <animate attributeName="y" values="-16;-18;-16" dur="3s" repeatCount="indefinite" calcMode="spline" keySplines="0.4 0 0.6 1"/>
+          </rect>
+          <rect x="-16" y="-18" width="32" height="3" fill="url(#goldShine)" opacity="0.85">
+            <animate attributeName="opacity" values="0.85;1;0.85" dur="2.5s" repeatCount="indefinite"/>
+            <animateTransform attributeName="transform" type="translate" values="-45,0; 45,0" dur="3.5s" repeatCount="indefinite"/>
+          </rect>
+        </g>
+      </g>
+
+      <!-- PARTÍCULAS MÁGICAS CABEZA -->
+      <g id="headMagicParticles" opacity="0.7" filter="url(#glowMagic)">
+        <circle cx="-115" cy="-155" r="5" fill="url(#particleGold)">
+          <animateTransform attributeName="transform" type="translate" values="0,0; -20,-30; -30,-12" dur="5s" repeatCount="indefinite" calcMode="spline" keySplines="0.4 0 0.6 1"/>
+          <animate attributeName="opacity" values="0.7;0;0.7" dur="5s" repeatCount="indefinite"/>
+          <animate attributeName="r" values="5;1;5" dur="5s" repeatCount="indefinite"/>
+        </circle>
+        <circle cx="115" cy="-165" r="4" fill="url(#particlePink)">
+          <animateTransform attributeName="transform" type="translate" values="0,0; 20,-30; 30,-12" dur="5.5s" repeatCount="indefinite" calcMode="spline" keySplines="0.4 0 0.6 1"/>
+          <animate attributeName="opacity" values="0.8;0;0.8" dur="5.5s" repeatCount="indefinite"/>
+          <animate attributeName="r" values="4;0.5;4" dur="5.5s" repeatCount="indefinite"/>
+        </circle>
+        <circle cx="-135" cy="5" r="3.5" fill="url(#particleGold)">
+          <animateTransform attributeName="transform" type="translate" values="0,0; -12,-20; -25,-5" dur="4.5s" repeatCount="indefinite" calcMode="spline" keySplines="0.4 0 0.6 1"/>
+          <animate attributeName="opacity" values="0.6;0;0.6" dur="4.5s" repeatCount="indefinite"/>
+        </circle>
+        <circle cx="125" cy="25" r="5" fill="url(#particleGold)">
+          <animateTransform attributeName="transform" type="translate" values="0,0; 12,-20; 25,-5" dur="6s" repeatCount="indefinite" calcMode="spline" keySplines="0.4 0 0.6 1"/>
+          <animate attributeName="opacity" values="0.7;0.1;0.7" dur="6s" repeatCount="indefinite"/>
+        </circle>
+      </g>
+    </g>
+
+    <!-- ===== CRISTAL PÚRPURA EN MANO DERECHA (moondream: right hand) ===== -->
+    <g id="crystalBallGroup" transform="translate(420, 200)" filter="url(#glowMagic)">
+      <ellipse cx="0" cy="42" rx="24" ry="7" fill="#0A060C" opacity="0.35"/>
+      <circle id="crystalSphere" cx="0" cy="0" r="52" fill="url(#crystalBall)">
+        <animate attributeName="r" values="52;54;52" dur="3.5s" repeatCount="indefinite" calcMode="spline" keySplines="0.4 0 0.6 1"/>
+      </circle>
+      <circle id="crystalNebula" cx="0" cy="-6" r="32" fill="url(#crystalNebula)">
+        <animateTransform attributeName="transform" type="rotate" values="0;360" dur="25s" repeatCount="indefinite"/>
+        <animate attributeName="opacity" values="0.8;0.6;0.8" dur="5s" repeatCount="indefinite" calcMode="spline" keySplines="0.4 0 0.6 1"/>
+        <animate attributeName="r" values="32;38;32" dur="5s" repeatCount="indefinite" calcMode="spline" keySplines="0.4 0 0.6 1"/>
+      </circle>
+      <circle cx="0" cy="-12" r="22" fill="url(#crystalGlow)">
+        <animate attributeName="opacity" values="0.5;0.85;0.5" dur="3s" repeatCount="indefinite" calcMode="spline" keySplines="0.4 0 0.6 1"/>
+        <animate attributeName="r" values="22;30;22" dur="3s" repeatCount="indefinite" calcMode="spline" keySplines="0.4 0 0.6 1"/>
+      </circle>
+      <ellipse cx="-14" cy="-14" rx="13" ry="8" fill="#FFF" opacity="0.35" filter="url(#glowMagic)">
+        <animate attributeName="opacity" values="0.35;0.6;0.35" dur="5s" repeatCount="indefinite"/>
+      </ellipse>
+      <ellipse cx="10" cy="12" rx="8" ry="5" fill="#FFF" opacity="0.25"/>
+      <g id="crystalParticles">
+        <circle cx="-32" cy="-38" r="4" fill="url(#particleGold)">
+          <animateTransform attributeName="transform" type="translate" values="0,0; -12,-18; -18,0" dur="3.5s" repeatCount="indefinite" calcMode="spline" keySplines="0.4 0 0.6 1"/>
+          <animate attributeName="opacity" values="0.95;0;0.95" dur="3.5s" repeatCount="indefinite"/>
+          <animate attributeName="r" values="4;0.5;4" dur="3.5s" repeatCount="indefinite"/>
+        </circle>
+        <circle cx="38" cy="-34" r="3.5" fill="url(#particleGold)">
+          <animateTransform attributeName="transform" type="translate" values="0,0; 12,-18; 18,0" dur="4s" repeatCount="indefinite" calcMode="spline" keySplines="0.4 0 0.6 1"/>
+          <animate attributeName="opacity" values="0.9;0;0.9" dur="4s" repeatCount="indefinite"/>
+          <animate attributeName="r" values="3.5;0.5;3.5" dur="4s" repeatCount="indefinite"/>
+        </circle>
+        <circle cx="-42" cy="18" r="3" fill="url(#particleGold)">
+          <animateTransform attributeName="transform" type="translate" values="0,0; -12,12; -18,0" dur="4.5s" repeatCount="indefinite" calcMode="spline" keySplines="0.4 0 0.6 1"/>
+          <animate attributeName="opacity" values="0.85;0;0.85" dur="4.5s" repeatCount="indefinite"/>
+        </circle>
+        <circle cx="42" cy="24" r="4" fill="url(#particleGold)">
+          <animateTransform attributeName="transform" type="translate" values="0,0; 12,12; 18,0" dur="5s" repeatCount="indefinite" calcMode="spline" keySplines="0.4 0 0.6 1"/>
+          <animate attributeName="opacity" values="0.9;0.1;0.9" dur="5s" repeatCount="indefinite"/>
+        </circle>
+        <g id="crystalOrbitStars">
+          <animateTransform attributeName="transform" type="rotate" values="0;360" dur="15s" repeatCount="indefinite"/>
+          <polygon points="0,-7 1,-3.5 4,-3.5 1.3,0 2,3.5 0,2.5 -2,3.5 -1.3,0 -4,-3.5 -1,-3.5" fill="#FFF8D0" opacity="0.95">
+            <animate attributeName="opacity" values="0.95;0.5;0.95" dur="3s" repeatCount="indefinite"/>
+          </polygon>
+          <polygon points="0,-9 0.6,-4.5 5,-4.5 1.2,0 2.5,4 0,3 -2.5,4 -1.2,0 -5,-4.5 -0.6,-4.5" fill="#FFE880" opacity="0.85">
+            <animate attributeName="opacity" values="0.85;0.35;0.85" dur="3.5s" repeatCount="indefinite"/>
+          </polygon>
+          <polygon points="0,-5 0.8,-2.5 3.5,-2.5 1.2,0 1.8,2.2 0,1.8 -1.8,2.2 -1.2,0 -3.5,-2.5 -0.8,-2.5" fill="#FFF8D0" opacity="0.8">
+            <animate attributeName="opacity" values="0.8;0.4;0.8" dur="2.5s" repeatCount="indefinite"/>
+          </polygon>
+        </g>
+        <g transform="translate(0, -62)">
+          <animateTransform attributeName="transform" type="rotate" values="0;360" dur="20s" repeatCount="indefinite"/>
+          <path d="M-12,0 A12,12 0 1,1 12,0 A9,9 0 1,0 -12,0" fill="url(#particleGold)" opacity="0.9">
+            <animate attributeName="opacity" values="0.9;0.5;0.9" dur="4s" repeatCount="indefinite"/>
+          </path>
+        </g>
+      </g>
+    </g>
+  </g>
+</svg>
+`;
+
+
+
+// ============================================================
+// INYECTAR SVG Y CONTROLAR ANIMACIONES
+// ============================================================
+
+const frame = document.getElementById('avatar-frame');
+const statusEl = document.getElementById('status');
+const btnPlay = document.getElementById('btn-play');
+const btnPause = document.getElementById('btn-pause');
+
+let animationsRunning = true;
+let svgRoot = null;
+let interactionTimeout = null;
+
+function injectSVG() {
+  frame.innerHTML = avatarSVG;
+  svgRoot = frame.querySelector('svg');
+  
+  requestAnimationFrame(() => {
+    if (svgRoot) {
+      svgRoot.pauseAnimations();
+      svgRoot.unpauseAnimations();
+      statusEl.textContent = '✨ Avatar generado desde imagen (moondream) — Respirando, parpadeando, cristal púrpura...';
+    }
+  });
+}
+
+function toggleAnimations(play) {
+  if (!svgRoot) return;
+  
+  animationsRunning = play;
+  if (play) {
+    svgRoot.unpauseAnimations();
+    btnPlay.style.display = 'none';
+    btnPause.style.display = 'inline-flex';
+    statusEl.textContent = '▶ Animaciones activadas';
+  } else {
+    svgRoot.pauseAnimations();
+    btnPause.style.display = 'none';
+    btnPlay.style.display = 'inline-flex';
+    statusEl.textContent = '⏸ Animaciones pausadas';
+  }
+}
+
+function clearInteractionTimeout() {
+  if (interactionTimeout) clearTimeout(interactionTimeout);
+}
+
+function resetStatus() {
+  clearInteractionTimeout();
+  interactionTimeout = setTimeout(() => {
+    if (animationsRunning) statusEl.textContent = '✨ Avatar desde imagen (moondream) — Respirando, parpadeando, cristal púrpura...';
+  }, 3000);
+}
+
+// ============================================================
+// INTERACCIONES
+// ============================================================
+
+function triggerCrystalPulse() {
+  if (!svgRoot) return;
+  statusEl.textContent = '🔮 Cristal púrpura reacciona — Pulso, nebula gira, partículas...';
+  
+  const crystalSphere = svgRoot.querySelector('#crystalSphere');
+  const crystalNebula = svgRoot.querySelector('#crystalNebula');
+  const crystalParticles = svgRoot.querySelector('#crystalParticles');
+  const crystalOrbitStars = svgRoot.querySelector('#crystalOrbitStars');
+  const headParticles = svgRoot.querySelector('#headMagicParticles');
+  
+  if (crystalSphere) {
+    crystalSphere.style.transition = 'r 0.5s, filter 0.5s';
+    crystalSphere.setAttribute('r', '62');
+    crystalSphere.style.filter = 'url(#glowMagic)';
+    setTimeout(() => { crystalSphere.style.transition = 'r 1.5s, filter 1.5s'; crystalSphere.setAttribute('r', '52'); crystalSphere.style.filter = ''; }, 500);
+  }
+  if (crystalNebula) { crystalNebula.style.transition = 'transform 0.6s'; crystalNebula.style.transform = 'rotate(720deg) scale(1.4)'; setTimeout(() => { crystalNebula.style.transition = ''; crystalNebula.style.transform = ''; }, 600); }
+  if (crystalParticles) { crystalParticles.querySelectorAll('circle').forEach(c => { if(c.beginElement) c.beginElement(); c.style.animationDuration = '0.9s'; }); }
+  if (crystalOrbitStars) { crystalOrbitStars.style.transition = 'transform 0.6s'; crystalOrbitStars.style.transform = 'rotate(360deg) scale(1.6)'; setTimeout(() => crystalOrbitStars.style.transition = '', 600); }
+  if (headParticles) headParticles.querySelectorAll('circle').forEach(c => { if(c.beginElement) c.beginElement(); });
+  
+  resetStatus();
+}
+
+function triggerHairSway() {
+  if (!svgRoot) return;
+  statusEl.textContent = '💨 Viento — Mechones laterales ondulan, flequillo se mueve...';
+  
+  const hairBack = svgRoot.querySelector('#hairBack');
+  const bangs = svgRoot.querySelector('#bangs');
+  const strandsL = ['hairStrandL1','hairStrandL2','hairStrandL3'];
+  const strandsR = ['hairStrandR1','hairStrandR2','hairStrandR3'];
+  const hatGroup = svgRoot.querySelector('#hatGroup');
+  
+  [hairBack, bangs].forEach((el, i) => {
+    if (el) {
+      el.style.transition = 'transform 1.4s cubic-bezier(0.25,0.46,0.45,0.94)';
+      el.style.transform = 'translateX(28px) rotate(10deg) scaleY(1.08)';
+      setTimeout(() => {
+        el.style.transform = 'translateX(-16px) rotate(-5deg) scaleY(1.04)';
+        setTimeout(() => { el.style.transform = ''; el.style.transition = ''; }, 900);
+      }, 220 + i * 35);
+    }
+  });
+  
+  [...strandsL, ...strandsR].forEach((id, i) => {
+    const el = svgRoot.querySelector('#' + id);
+    if (el) {
+      el.style.transition = 'all 1.2s cubic-bezier(0.25,0.46,0.45,0.94)';
+      el.style.strokeWidth = '20';
+      el.style.opacity = '1';
+      el.style.filter = 'drop-shadow(0 0 12px #4A3060)';
+      const dir = strandsL.includes(id) ? 1 : -1;
+      el.style.transform = `translateX(${dir * 45}px) scaleY(1.35) rotate(${dir * 20}deg)`;
+      setTimeout(() => {
+        el.style.transform = `translateX(${dir * -25}px) scaleY(1.2) rotate(${dir * -10}deg)`;
+        setTimeout(() => { el.style.strokeWidth = ''; el.style.opacity = ''; el.style.filter = ''; el.style.transform = ''; el.style.transition = ''; }, 900);
+      }, 180 + i * 45);
+    }
+  });
+  
+  if (hatGroup) {
+    hatGroup.style.transition = 'transform 1.4s cubic-bezier(0.25,0.46,0.45,0.94)';
+    hatGroup.style.transform = 'translate(0, -135px) rotate(-10deg)';
+    setTimeout(() => { hatGroup.style.transform = 'translate(0, -135px) rotate(0deg)'; setTimeout(() => hatGroup.style.transition = '', 900); }, 220);
+  }
+  
+  resetStatus();
+}
+
+function triggerBreath() {
+  if (!svgRoot) return;
+  statusEl.textContent = '🫁 Respiración profunda — Pecho se expande, hombros suben...';
+  
+  const mainGroup = svgRoot.querySelector('#mainGroup');
+  const torsoGroup = svgRoot.querySelector('#torsoGroup');
+  const headGroup = svgRoot.querySelector('#headGroup');
+  const armL = svgRoot.querySelector('#armL');
+  const armR = svgRoot.querySelector('#armR');
+  
+  if (mainGroup) {
+    mainGroup.style.transition = 'transform 2s cubic-bezier(0.4,0,0.2,1)';
+    mainGroup.style.transform = 'scale(1.008) translateY(-2px)';
+    setTimeout(() => {
+      mainGroup.style.transition = 'transform 2.5s cubic-bezier(0.4,0,0.2,1)';
+      mainGroup.style.transform = 'scale(1) translateY(0)';
+      setTimeout(() => mainGroup.style.transition = '', 2500);
+    }, 2000);
+  }
+  if (torsoGroup) {
+    torsoGroup.style.transition = 'transform 2s cubic-bezier(0.4,0,0.2,1)';
+    torsoGroup.style.transform = 'scaleX(1.03) translateY(-3px)';
+    setTimeout(() => { torsoGroup.style.transform = ''; torsoGroup.style.transition = ''; }, 4000);
+  }
+  if (headGroup) {
+    headGroup.style.transition = 'transform 2s cubic-bezier(0.4,0,0.2,1)';
+    headGroup.style.transform = 'translate(350px, 140px) translateY(-4px)';
+    setTimeout(() => { headGroup.style.transform = 'translate(350px, 140px)'; headGroup.style.transition = ''; }, 4000);
+  }
+  if (armL) {
+    armL.style.transition = 'transform 2s cubic-bezier(0.4,0,0.2,1)';
+    armL.style.transform = 'translate(-85px, 10px) rotate(-5deg)';
+    setTimeout(() => { armL.style.transform = 'translate(-85px, 10px)'; armL.style.transition = ''; }, 4000);
+  }
+  if (armR) {
+    armR.style.transition = 'transform 2s cubic-bezier(0.4,0,0.2,1)';
+    armR.style.transform = 'translate(85px, 10px) rotate(5deg)';
+    setTimeout(() => { armR.style.transform = 'translate(85px, 10px)'; armR.style.transition = ''; }, 4000);
+  }
+  
+  const crystalBallGroup = svgRoot.querySelector('#crystalBallGroup');
+  if (crystalBallGroup) {
+    crystalBallGroup.style.transition = 'transform 2s cubic-bezier(0.4,0,0.2,1)';
+    crystalBallGroup.style.transform = 'translate(420px, 200px) translateY(-8px)';
+    setTimeout(() => { crystalBallGroup.style.transform = 'translate(420px, 200px)'; crystalBallGroup.style.transition = ''; }, 4000);
+  }
+  
+  resetStatus();
+}
+
+function triggerMicroExpressions() {
+  if (!svgRoot) return;
+  statusEl.textContent = '✨ Micro-expresiones — Parpadeo lento, ceja sutil, comisura...';
+  
+  const eyeWhiteL = svgRoot.querySelector('#eyeL .eyeWhite');
+  const eyeWhiteR = svgRoot.querySelector('#eyeR .eyeWhite');
+  const eyeIrisL = svgRoot.querySelector('#eyeL .eyeIris');
+  const eyeIrisR = svgRoot.querySelector('#eyeR .eyeIris');
+  const pupilL = svgRoot.querySelector('#eyeL .pupil');
+  const pupilR = svgRoot.querySelector('#eyeR .pupil');
+  const browL = svgRoot.querySelector('#browL');
+  const browR = svgRoot.querySelector('#browR');
+  const mouthUpper = svgRoot.querySelector('#mouthUpper');
+  const mouthLower = svgRoot.querySelector('#mouthLower');
+  const cheekL = svgRoot.querySelector('#cheekL');
+  const cheekR = svgRoot.querySelector('#cheekR');
+  
+  [eyeWhiteL, eyeWhiteR].forEach(el => { if(el){ el.style.transition = 'ry 0.6s cubic-bezier(0.4,0,0.2,1)'; el.setAttribute('ry', '1.5'); setTimeout(() => { el.style.transition = 'ry 0.8s cubic-bezier(0.4,0,0.2,1)'; el.setAttribute('ry', '30'); }, 800); }});
+  [eyeIrisL, eyeIrisR].forEach(el => { if(el){ el.style.transition = 'r 0.6s cubic-bezier(0.4,0,0.2,1)'; el.setAttribute('r', '1'); setTimeout(() => { el.style.transition = 'r 0.8s cubic-bezier(0.4,0,0.2,1)'; el.setAttribute('r', '19'); }, 800); }});
+  [pupilL, pupilR].forEach(el => { if(el){ el.style.transition = 'r 0.6s cubic-bezier(0.4,0,0.2,1)'; el.setAttribute('r', '0.5'); setTimeout(() => { el.style.transition = 'r 0.8s cubic-bezier(0.4,0,0.2,1)'; el.setAttribute('r', '9.5'); }, 800); }});
+  
+  if (browR) { browR.style.transition = 'all 0.8s cubic-bezier(0.4,0,0.2,1)'; browR.setAttribute('d', 'M26,22 Q44,-4 62,20'); setTimeout(() => { browR.style.transition = ''; }, 2500); }
+  
+  if (mouthUpper) { mouthUpper.style.transition = 'all 0.8s cubic-bezier(0.4,0,0.2,1)'; mouthUpper.setAttribute('d', 'M-32,100 Q-18,110 0,108 Q18,110 36,98 Q19,104 0,104 Q-18,105 -32,100 Z'); setTimeout(() => { mouthUpper.style.transition = ''; }, 2500); }
+  if (mouthLower) { mouthLower.style.transition = 'all 0.8s cubic-bezier(0.4,0,0.2,1)'; mouthLower.setAttribute('d', 'M-35,108 Q-18,118 0,116 Q20,118 36,106 Q19,111 0,112 Q-18,113 -35,108 Z'); setTimeout(() => { mouthLower.style.transition = ''; }, 2500); }
+  
+  if (cheekR) { cheekR.style.transition = 'all 0.8s cubic-bezier(0.4,0,0.2,1)'; cheekR.setAttribute('rx', '22'); cheekR.setAttribute('opacity', '0.6'); setTimeout(() => { cheekR.style.transition = ''; cheekR.setAttribute('rx', '18'); cheekR.setAttribute('opacity', '0.4'); }, 2500); }
+  
+  const crystalSphere = svgRoot.querySelector('#crystalSphere');
+  if (crystalSphere) { crystalSphere.style.transition = 'r 0.8s'; crystalSphere.setAttribute('r', '58'); setTimeout(() => { crystalSphere.style.transition = ''; crystalSphere.setAttribute('r', '52'); }, 2000); }
+  
+  resetStatus();
+}
+
+// ============================================================
+// INICIALIZAR
+// ============================================================
+
+document.addEventListener('DOMContentLoaded', () => {
+  injectSVG();
+  
+  const prefersReduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (prefersReduced) {
+    toggleAnimations(false);
+    statusEl.textContent = '⚠️ Movimientos reducidos activados — Click en Animar para ver';
+  }
+});
+
+document.addEventListener('keydown', (e) => {
+  if (e.code === 'Space') { e.preventDefault(); toggleAnimations(!animationsRunning); }
+  if (e.code === 'KeyC') triggerCrystalPulse();
+  if (e.code === 'KeyH') triggerHairSway();
+  if (e.code === 'KeyB') triggerBreath();
+  if (e.code === 'KeyM') triggerMicroExpressions();
+});
+
+console.log(`
+╔═════════════════════════════════════════════════════════════════════════════╗
+║  LA BRUJITA DEL ORÁCULO — Avatar generado desde IMAGEN (moondream)        ║
+╠══════════════════════════════════════════════════════════════════════════════╣
+║  FUENTE: Imagen analizada con moondream (Ollama local)                    ║
+║  DESCRIPCIÓN MOONDREAM:                                                    ║
+║  "Female character, long dark hair, black dress with purple accents,      ║
+║   purple hat with gold buckle, purple crystal ball in right hand,         ║
+║   gold necklace, gray background, crescent moon and stars top-left"       ║
+╠══════════════════════════════════════════════════════════════════════════════╣
+║  CARACTERÍSTICAS IMPLEMENTADAS:                                           ║
+║  • Piel fotorealista con subsurface scattering                            ║
+║  • Cabello negro largo con reflejos púrpura                               ║
+║  • Vestido negro con acentos púrpura                                      ║
+║  • Sombrero púrpura con hebilla dorada cuadrada                           ║
+║  • Cristal púrpura en mano DERECHA (moondream: right hand)                ║
+║  • Collar dorado                                                          ║
+║  • Fondo: media luna + estrellas esquina sup. izq.                        ║
+║  • Cristal púrpura con nebula dorada giratoria                            ║
+╠══════════════════════════════════════════════════════════════════════════════╣
+║  ANIMACIONES BASE (SMIL nativo):                                          ║
+║  • Respiración global 6s                                                  ║
+║  • Parpadeo fotorealista 5.5s + pestañas fibra-a-fibra                   ║
+║  • Cabello/vestido/rostro respiración 6s                                  ║
+║  • Sombrero balanceo 7s + hebilla pulso 3s                                ║
+║  • Cristal: pulso 3.5s + nebula rota 25s + partículas 3-5s               ║
+║  • Media luna + estrellas esquina sup. izq. pulse 2.5-4s                 ║
+╠══════════════════════════════════════════════════════════════════════════════╣
+║  INTERACCIONES (Botones + Teclas):                                        ║
+║  ESPACIO  = Pausar/Reanudar                                               ║
+║  C        = 🔮 Cristal (pulso, nebula gira, partículas)                   ║
+║  H        = 💨 Cabello (mechones ondulan con física wind)                 ║
+║  B        = 🫁 Respiración profunda (scale 1.008, torso, brazos)          ║
+║  M        = ✨ Micro-expresiones (parpadeo lento, ceja, comisura)         ║
+╚═════════════════════════════════════════════════════════════════════════════╝
+`);
+</script>
+</body>
+</html>

@@ -1,0 +1,843 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Overlay Live — La Brujita del Oráculo</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;500;600&family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+<style>
+  /* ============================================================
+     OVERLAY DE DIRECTO — 1080x1920 (TikTok LIVE vertical)
+     Sin avatar: la escena se centra en las cartas y en la voz.
+     Fondo transparente para OBS. Añade ?fondo=1 para previsualizar.
+     ============================================================ */
+
+  :root {
+    --abyss: #0A060C;
+    --surface: #140E1A;
+    --gold: #C9A84C;
+    --gold-pale: #E8D5A3;
+    --candle: #F5E6A0;
+    --rose: #D47A9E;
+    --silver: #B8B3C7;
+    --wine: #8B2D3E;
+    --font-display: "Cinzel", Georgia, serif;
+    --font-ui: "DM Sans", system-ui, sans-serif;
+    --ease: cubic-bezier(0.16, 1, 0.3, 1);
+  }
+
+  * { box-sizing: border-box; }
+
+  html, body {
+    margin: 0;
+    padding: 0;
+    width: 100%;
+    height: 100%;
+    background: transparent;
+    overflow: hidden;
+  }
+
+  body.con-fondo {
+    background:
+      radial-gradient(ellipse 70% 45% at 50% 22%, rgba(90, 45, 120, 0.55) 0%, transparent 70%),
+      radial-gradient(ellipse 60% 35% at 50% 100%, rgba(201, 168, 76, 0.10) 0%, transparent 70%),
+      linear-gradient(180deg, #120B18 0%, #0A060C 55%, #060409 100%);
+  }
+
+  /* Escenario fijo 1080x1920, escalado para encajar en cualquier lienzo */
+  #scene {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 1080px;
+    height: 1920px;
+    transform-origin: top left;
+    display: flex;
+    flex-direction: column;
+    padding: 70px 64px 90px;
+    color: #EFE6F5;
+    font-family: var(--font-ui);
+  }
+
+  /* ---------- Cabecera ---------- */
+  .brand {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 14px;
+    flex: 0 0 auto;
+  }
+
+  .brand-title {
+    font-family: var(--font-display);
+    font-size: 44px;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--gold-pale);
+    text-shadow: 0 0 30px rgba(201, 168, 76, 0.45), 0 4px 18px rgba(0, 0, 0, 0.9);
+    margin: 0;
+  }
+
+  .brand-sub {
+    font-size: 22px;
+    letter-spacing: 0.30em;
+    text-transform: uppercase;
+    color: rgba(184, 179, 199, 0.75);
+  }
+
+  .rule {
+    width: 300px;
+    height: 1px;
+    background: linear-gradient(90deg, transparent, var(--gold), transparent);
+    opacity: 0.65;
+  }
+
+  /* ---------- Bloque de la consulta ---------- */
+  .consulta {
+    flex: 0 0 auto;
+    margin-top: 46px;
+    text-align: center;
+    min-height: 150px;
+    opacity: 0;
+    transform: translateY(-10px);
+    transition: opacity 500ms var(--ease), transform 500ms var(--ease);
+  }
+
+  body[data-etapa="barajando"] .consulta,
+  body[data-etapa="leyendo"] .consulta,
+  body[data-etapa="fin"] .consulta {
+    opacity: 1;
+    transform: translateY(0);
+  }
+
+  .consulta-quien {
+    font-size: 26px;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--rose);
+    margin: 0 0 12px;
+    text-shadow: 0 0 18px rgba(212, 122, 158, 0.45);
+  }
+
+  .consulta-pregunta {
+    font-family: var(--font-display);
+    font-size: 34px;
+    line-height: 1.35;
+    margin: 0 auto;
+    max-width: 900px;
+    color: #F2EAF8;
+    text-shadow: 0 3px 20px rgba(0, 0, 0, 0.95);
+  }
+
+  /* ---------- Mesa: tres cartas ---------- */
+  .mesa {
+    flex: 1 1 auto;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 26px;
+    perspective: 1800px;
+    perspective-origin: 50% 40%;
+  }
+
+  .slot {
+    width: 300px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 22px;
+    opacity: 0;
+    transform: translateY(40px);
+    transition: opacity 600ms var(--ease), transform 600ms var(--ease);
+  }
+
+  body[data-etapa="barajando"] .slot,
+  body[data-etapa="leyendo"] .slot,
+  body[data-etapa="fin"] .slot {
+    opacity: 1;
+    transform: translateY(0);
+  }
+
+  .slot:nth-child(1) { transition-delay: 60ms; }
+  .slot:nth-child(2) { transition-delay: 160ms; }
+  .slot:nth-child(3) { transition-delay: 260ms; }
+
+  .slot:nth-child(1) .card { transform: rotate(-6deg); }
+  .slot:nth-child(2) .card { transform: translateY(-26px); }
+  .slot:nth-child(3) .card { transform: rotate(6deg); }
+
+  .posicion {
+    font-size: 20px;
+    letter-spacing: 0.22em;
+    text-transform: uppercase;
+    color: var(--gold);
+    min-height: 26px;
+    opacity: 0;
+    transition: opacity 400ms var(--ease);
+  }
+
+  body[data-etapa="leyendo"] .posicion,
+  body[data-etapa="fin"] .posicion { opacity: 1; }
+
+  .card {
+    position: relative;
+    width: 300px;
+    height: 470px;
+    transform-style: preserve-3d;
+    transition: transform 700ms var(--ease);
+    cursor: default;
+    filter: drop-shadow(0 26px 50px rgba(0, 0, 0, 0.75));
+  }
+
+  /* Giro 3D de la carta al revelarse */
+  .slot.revelada:nth-child(1) .card { transform: rotate(-6deg) rotateY(180deg); }
+  .slot.revelada:nth-child(2) .card { transform: translateY(-26px) rotateY(180deg); }
+  .slot.revelada:nth-child(3) .card { transform: rotate(6deg) rotateY(180deg); }
+
+  .card-back, .card-face {
+    position: absolute;
+    inset: 0;
+    border-radius: 22px;
+    backface-visibility: hidden;
+    -webkit-backface-visibility: hidden;
+    overflow: hidden;
+  }
+
+  /* Dorso: tela violeta con celosía dorada y luna */
+  .card-back {
+    background:
+      radial-gradient(circle at 50% 42%, rgba(201, 168, 76, 0.18) 0%, transparent 55%),
+      repeating-linear-gradient(45deg, rgba(201, 168, 76, 0.10) 0 2px, transparent 2px 22px),
+      repeating-linear-gradient(-45deg, rgba(201, 168, 76, 0.10) 0 2px, transparent 2px 22px),
+      linear-gradient(160deg, #2A1438 0%, #1A0E24 60%, #12081A 100%);
+    border: 3px solid rgba(201, 168, 76, 0.55);
+    display: grid;
+    place-items: center;
+    box-shadow: inset 0 0 60px rgba(0, 0, 0, 0.7);
+  }
+
+  .card-back::after {
+    content: "";
+    position: absolute;
+    inset: 16px;
+    border: 1px solid rgba(201, 168, 76, 0.30);
+    border-radius: 14px;
+  }
+
+  .back-moon {
+    width: 132px;
+    height: 132px;
+    color: rgba(201, 168, 76, 0.75);
+    filter: drop-shadow(0 0 18px rgba(201, 168, 76, 0.35));
+  }
+
+  /* Cara: pergamino oscuro */
+  .card-face {
+    transform: rotateY(180deg);
+    background:
+      radial-gradient(circle at 50% 30%, rgba(232, 213, 163, 0.10) 0%, transparent 60%),
+      linear-gradient(180deg, #1E1428 0%, #150D1F 55%, #0E0816 100%);
+    border: 2px solid var(--gold);
+    box-shadow: inset 0 0 50px rgba(0, 0, 0, 0.65), 0 0 26px rgba(201, 168, 76, 0.22);
+    padding: 26px 24px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: space-between;
+    text-align: center;
+  }
+
+  .card-face::before {
+    content: "";
+    position: absolute;
+    inset: 10px;
+    border: 1px solid rgba(201, 168, 76, 0.28);
+    border-radius: 14px;
+    pointer-events: none;
+  }
+
+  .cara-arriba {
+    font-size: 14px;
+    letter-spacing: 0.30em;
+    text-transform: uppercase;
+    color: rgba(232, 213, 163, 0.80);
+  }
+
+  .cara-simbolo {
+    flex: 1 1 auto;
+    display: grid;
+    place-items: center;
+    width: 100%;
+    color: var(--gold);
+    transition: transform 500ms var(--ease);
+  }
+
+  .cara-simbolo svg {
+    width: 132px;
+    height: 132px;
+    stroke: currentColor;
+    fill: none;
+    stroke-width: 1.5;
+    filter: drop-shadow(0 0 14px rgba(201, 168, 76, 0.35));
+  }
+
+  .card.invertida .cara-simbolo { transform: rotate(180deg); }
+
+  .cara-nombre {
+    font-family: var(--font-display);
+    font-size: 26px;
+    line-height: 1.25;
+    color: #F6EDD9;
+    letter-spacing: 0.02em;
+  }
+
+  .cara-pie {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 13px;
+    letter-spacing: 0.24em;
+    text-transform: uppercase;
+    color: rgba(184, 179, 199, 0.85);
+  }
+
+  .card.invertida .cara-pie { color: var(--rose); }
+  .card.invertida .cara-pie::after {
+    content: "INVERTIDA";
+    color: var(--rose);
+  }
+  .card:not(.invertida) .cara-pie::after {
+    content: "AL DERECHO";
+    color: rgba(232, 213, 163, 0.85);
+  }
+
+  /* ---------- Voz: texto de la lectura ---------- */
+  .voz {
+    flex: 0 0 auto;
+    margin-top: 34px;
+    min-height: 460px;
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-start;
+    padding: 34px 40px;
+    border-radius: 24px;
+    border: 1px solid rgba(201, 168, 76, 0.26);
+    background:
+      radial-gradient(ellipse 80% 60% at 50% 0%, rgba(212, 122, 158, 0.10) 0%, transparent 70%),
+      linear-gradient(180deg, rgba(20, 14, 26, 0.94) 0%, rgba(10, 6, 12, 0.94) 100%);
+    box-shadow: 0 18px 60px rgba(0, 0, 0, 0.65), inset 0 0 40px rgba(0, 0, 0, 0.45);
+    backdrop-filter: blur(6px);
+    opacity: 0;
+    transition: opacity 500ms var(--ease);
+  }
+
+  body[data-etapa="leyendo"] .voz,
+  body[data-etapa="fin"] .voz { opacity: 1; }
+
+  .voz-etiqueta {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    font-size: 18px;
+    letter-spacing: 0.26em;
+    text-transform: uppercase;
+    color: var(--gold);
+    margin-bottom: 20px;
+  }
+
+  .voz-etiqueta .pulso {
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    background: var(--rose);
+    box-shadow: 0 0 14px var(--rose);
+    animation: pulso 1.4s ease-in-out infinite;
+  }
+
+  body[data-etapa="fin"] .voz-etiqueta .pulso { animation: none; opacity: 0.35; }
+
+  @keyframes pulso {
+    0%, 100% { transform: scale(1); opacity: 1; }
+    50% { transform: scale(1.45); opacity: 0.55; }
+  }
+
+  .voz-texto {
+    font-size: 32px;
+    line-height: 1.5;
+    color: #F0E8F7;
+    white-space: pre-wrap;
+    margin: 0;
+    text-shadow: 0 2px 14px rgba(0, 0, 0, 0.8);
+  }
+
+  .voz-texto.compacta { font-size: 28px; line-height: 1.44; }
+  .voz-texto.tiny { font-size: 25px; line-height: 1.42; }
+
+  .caret {
+    display: inline-block;
+    width: 3px;
+    height: 1em;
+    background: var(--rose);
+    vertical-align: -0.15em;
+    margin-left: 2px;
+    animation: caret 900ms steps(2) infinite;
+  }
+
+  @keyframes caret { 50% { opacity: 0; } }
+
+  /* ---------- Pie: CTA ---------- */
+  .pie {
+    flex: 0 0 auto;
+    margin-top: 30px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 18px;
+    font-size: 24px;
+    color: rgba(232, 213, 163, 0.92);
+    opacity: 0;
+    transition: opacity 600ms var(--ease);
+  }
+
+  body[data-etapa="fin"] .pie { opacity: 1; }
+
+  .pie .flecha { color: var(--rose); font-size: 30px; }
+
+  /* ---------- Estado reposo ---------- */
+  .idle {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    text-align: center;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 600ms var(--ease);
+    padding: 0 90px;
+  }
+
+  body[data-etapa="idle"] .idle { opacity: 1; }
+
+  .idle-titulo {
+    font-family: var(--font-display);
+    font-size: 62px;
+    line-height: 1.2;
+    color: var(--gold-pale);
+    margin: 0 0 28px;
+    text-shadow: 0 0 40px rgba(201, 168, 76, 0.4), 0 6px 26px rgba(0, 0, 0, 0.9);
+  }
+
+  .idle-texto {
+    font-size: 38px;
+    line-height: 1.45;
+    color: #E6DAF0;
+    margin: 0;
+    text-shadow: 0 3px 18px rgba(0, 0, 0, 0.9);
+  }
+
+  .idle-comando {
+    display: inline-block;
+    margin-top: 34px;
+    padding: 18px 44px;
+    border-radius: 999px;
+    border: 2px solid rgba(201, 168, 76, 0.65);
+    background: rgba(20, 14, 26, 0.75);
+    font-family: var(--font-display);
+    font-size: 42px;
+    letter-spacing: 0.08em;
+    color: var(--candle);
+    box-shadow: 0 0 30px rgba(201, 168, 76, 0.22);
+  }
+
+  /* Barajando: las cartas flotan suavemente */
+  body[data-etapa="barajando"] .card { animation: flotar 3.4s ease-in-out infinite; }
+  body[data-etapa="barajando"] .slot:nth-child(2) .card { animation-delay: 0.35s; }
+  body[data-etapa="barajando"] .slot:nth-child(3) .card { animation-delay: 0.7s; }
+
+  @keyframes flotar {
+    0%, 100% { translate: 0 0; }
+    50% { translate: 0 -14px; }
+  }
+
+  /* ---------- Momento de regalo ---------- */
+  .gracias {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 16px;
+    text-align: center;
+    padding: 0 80px;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 450ms var(--ease);
+  }
+
+  body[data-etapa="gracias"] .gracias { opacity: 1; }
+
+  .gracias::before {
+    content: "";
+    position: absolute;
+    width: 760px;
+    height: 760px;
+    border-radius: 50%;
+    background: radial-gradient(circle, rgba(212, 122, 158, 0.22) 0%, rgba(91, 42, 122, 0.16) 45%, transparent 70%);
+    filter: blur(4px);
+  }
+
+  .gracias-etiqueta {
+    position: relative;
+    margin: 0;
+    font-size: 26px;
+    letter-spacing: 0.32em;
+    text-transform: uppercase;
+    color: var(--gold);
+    text-shadow: 0 0 18px rgba(201, 168, 76, 0.5);
+  }
+
+  .gracias-nombre {
+    position: relative;
+    margin: 0;
+    font-family: var(--font-display);
+    font-size: 104px;
+    line-height: 1.05;
+    color: var(--gold-pale);
+    text-shadow: 0 0 44px rgba(201, 168, 76, 0.5), 0 6px 26px rgba(0, 0, 0, 0.9);
+  }
+
+  body[data-etapa="gracias"] .gracias-nombre {
+    animation: gracias-pop 760ms var(--ease) both;
+  }
+
+  .gracias-regalo {
+    position: relative;
+    margin: 0;
+    font-size: 40px;
+    color: var(--rose);
+    text-shadow: 0 0 24px rgba(212, 122, 158, 0.5);
+  }
+
+  @keyframes gracias-pop {
+    0% { opacity: 0; transform: translateY(26px) scale(0.94); }
+    100% { opacity: 1; transform: translateY(0) scale(1); }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    * { animation: none !important; transition-duration: 1ms !important; }
+  }
+</style>
+</head>
+<body data-etapa="idle">
+  <div id="scene">
+
+    <header class="brand">
+      <h1 class="brand-title">La Brujita del Oráculo</h1>
+      <div class="rule"></div>
+      <span class="brand-sub">Cruz Celta · 10 cartas</span>
+    </header>
+
+    <section class="consulta" aria-live="polite">
+      <p class="consulta-quien" id="quien"></p>
+      <p class="consulta-pregunta" id="pregunta"></p>
+    </section>
+
+    <section class="mesa" id="mesa" aria-label="Tres cartas de la tirada">
+      <!-- Las cartas se generan por JS -->
+    </section>
+
+    <section class="voz" id="voz" aria-live="polite">
+      <div class="voz-etiqueta"><span class="pulso"></span><span>La brujita dice</span></div>
+      <p class="voz-texto" id="voz-texto"></p>
+    </section>
+
+    <footer class="pie">
+      <span class="flecha">✦</span>
+      <span>Lectura completa de 10 cartas → enlace en mi perfil</span>
+      <span class="flecha">✦</span>
+    </footer>
+
+    <div class="idle">
+      <div>
+        <p class="idle-titulo">El oráculo ya está aquí</p>
+        <p class="idle-texto">Escribe en el chat y te saco tus tres cartas</p>
+        <div class="idle-comando" id="idle-comando">!tarot</div>
+      </div>
+    </div>
+
+    <section class="gracias" id="gracias" aria-live="polite">
+      <p class="gracias-etiqueta">✦ Gracias por el regalo ✦</p>
+      <p class="gracias-nombre" id="gracias-nombre"></p>
+      <p class="gracias-regalo" id="gracias-regalo"></p>
+    </section>
+
+  </div>
+
+<script>
+/* ============================================================
+   OVERLAY LIVE — lee overlay_state.json y dibuja la escena.
+   Sin avatar: cartas + voz + pregunta del consultante.
+   ============================================================ */
+
+const params = new URLSearchParams(location.search);
+const ARCHIVO_ESTADO = params.get("estado") || "overlay_state.json";
+const MODO_DEMO = params.get("demo") === "1";
+const CON_FONDO = params.get("fondo") === "1";
+const INTERVALO_MS = 900;
+
+if (CON_FONDO) document.body.classList.add("con-fondo");
+
+const $quien = document.getElementById("quien");
+const $pregunta = document.getElementById("pregunta");
+const $mesa = document.getElementById("mesa");
+const $vozTexto = document.getElementById("voz-texto");
+const $graciasNombre = document.getElementById("gracias-nombre");
+const $graciasRegalo = document.getElementById("gracias-regalo");
+
+/* ---------- Símbolos por palo (SVG inline, sin imágenes) ---------- */
+
+const SIMBOLOS = {
+  Bastos: `<svg viewBox="0 0 100 100" aria-hidden="true"><path d="M50 12v76"/><path d="M40 20c0-7 20-7 20 0s-20 7-20 0Z"/><path d="M42 40h16M42 58h16"/><path d="M36 88h28"/></svg>`,
+  Copas: `<svg viewBox="0 0 100 100" aria-hidden="true"><path d="M26 24h48c0 22-9 34-24 34S26 46 26 24Z"/><path d="M50 58v18"/><path d="M36 86h28"/><path d="M50 18v6"/></svg>`,
+  Espadas: `<svg viewBox="0 0 100 100" aria-hidden="true"><path d="M50 10v56"/><path d="M38 22l12-12 12 12"/><path d="M32 66h36"/><path d="M50 66v14"/><path d="M42 90h16"/></svg>`,
+  Oros: `<svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="26"/><circle cx="50" cy="50" r="18"/><path d="M50 32l5 13 13 5-13 5-5 13-5-13-13-5 13-5Z"/></svg>`,
+  Mayor: `<svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="24"/><path d="M50 10v10M50 80v10M10 50h10M80 50h10M22 22l7 7M71 71l7 7M78 22l-7 7M29 71l-7 7"/><circle cx="50" cy="50" r="8"/></svg>`
+};
+
+function paloDe(nombre) {
+  for (const palo of ["Bastos", "Copas", "Espadas", "Oros"]) {
+    if (nombre.includes(` de ${palo}`)) return palo;
+  }
+  return "Mayor";
+}
+
+function escapar(texto) {
+  const div = document.createElement("div");
+  div.textContent = texto ?? "";
+  return div.innerHTML;
+}
+
+/* ---------- Render de cartas ---------- */
+
+const LUNA = `<svg class="back-moon" viewBox="0 0 100 100" aria-hidden="true" fill="currentColor" stroke="none">
+  <path d="M62 8a42 42 0 1 0 30 62A34 34 0 1 1 62 8Z"/>
+  <circle cx="30" cy="26" r="2.2"/><circle cx="22" cy="44" r="1.6"/><circle cx="34" cy="58" r="1.4"/>
+</svg>`;
+
+function crearCarta(carta, indice) {
+  const palo = paloDe(carta.nombre || "");
+  const invertida = Boolean(carta.invertida);
+  const slot = document.createElement("div");
+  slot.className = "slot";
+  slot.innerHTML = `
+    <div class="posicion">${escapar(carta.posicion)}</div>
+    <div class="card ${invertida ? "invertida" : ""}">
+      <div class="card-back">${LUNA}</div>
+      <div class="card-face">
+        <div class="cara-arriba">${palo === "Mayor" ? "Arcano Mayor" : `Arcano Menor · ${palo}`}</div>
+        <div class="cara-simbolo">${SIMBOLOS[palo]}</div>
+        <div class="cara-nombre">${escapar(carta.nombre)}</div>
+        <div class="cara-pie"></div>
+      </div>
+    </div>
+  `;
+  return slot;
+}
+
+function pintarCartas(cartas) {
+  $mesa.innerHTML = "";
+  (cartas || []).forEach((carta, i) => $mesa.appendChild(crearCarta(carta, i)));
+}
+
+function revelarCartas() {
+  const slots = [...$mesa.querySelectorAll(".slot")];
+  slots.forEach((slot, i) => {
+    setTimeout(() => slot.classList.add("revelada"), 220 + i * 260);
+  });
+}
+
+/* ---------- Texto con efecto de escritura ---------- */
+
+let escrituraToken = 0;
+
+function escribirTexto(texto, duracionObjetivo = 9000, opciones = {}) {
+  const { instant = false } = opciones;
+  const token = ++escrituraToken;
+  const limpio = (texto || "").trim();
+  $vozTexto.classList.remove("compacta", "tiny");
+  if (limpio.length > 420) $vozTexto.classList.add("tiny");
+  else if (limpio.length > 260) $vozTexto.classList.add("compacta");
+
+  $vozTexto.textContent = "";
+  if (!limpio) return;
+
+  // La escena puede abrirse con la lectura ya terminada (OBS arranca a mitad):
+  // en ese caso se muestra completa, sin animación de escritura.
+  if (instant) {
+    $vozTexto.textContent = limpio;
+    return;
+  }
+
+  const caracteres = [...limpio];
+  const paso = Math.max(12, Math.min(38, duracionObjetivo / caracteres.length));
+  let i = 0;
+
+  (function siguiente() {
+    if (token !== escrituraToken) return;
+    if (i >= caracteres.length) return;
+    $vozTexto.textContent += caracteres[i++];
+    setTimeout(siguiente, paso);
+  })();
+}
+
+/* ---------- Aplicar un estado ---------- */
+
+let ultimaRonda = null;
+let ultimaEtapa = null;
+
+function aplicarEstado(estado) {
+  const etapa = estado.etapa || "idle";
+  const ronda = estado.ronda ?? null;
+  const nuevaRonda = ronda !== null && ronda !== ultimaRonda;
+
+  document.body.dataset.etapa = etapa;
+
+  if (etapa === "gracias") {
+    $graciasNombre.textContent = estado.usuario ? `@${estado.usuario.replace(/^@/, "")}` : "¡Gracias!";
+    $graciasRegalo.textContent = estado.pregunta || "";
+  }
+
+  if (nuevaRonda) {
+    ultimaRonda = ronda;
+    $quien.textContent = estado.usuario ? `Consulta de ${estado.usuario}` : "Consulta";
+    $pregunta.textContent = estado.pregunta ? `“${estado.pregunta}”` : "";
+    pintarCartas(estado.cartas);
+    escribirTexto("");
+  }
+
+  // "leyendo" y "fin" muestran las cartas boca arriba. Si la escena se abre
+  // cuando la lectura ya avanzó, se sincroniza igual en vez de quedarse en blanco.
+  const revelado = etapa === "leyendo" || etapa === "fin";
+  const entrandoEnRevelado = revelado && !(ultimaEtapa === "leyendo" || ultimaEtapa === "fin");
+
+  if (etapa === "barajando" && (nuevaRonda || ultimaEtapa !== "barajando")) {
+    [...$mesa.querySelectorAll(".slot")].forEach(s => s.classList.remove("revelada"));
+  }
+
+  if (revelado && (entrandoEnRevelado || nuevaRonda)) {
+    revelarCartas();
+    if (etapa === "leyendo") {
+      setTimeout(() => escribirTexto(estado.lectura), 900);
+    }
+  }
+
+  // Al terminar la lectura el texto debe quedar completo aunque la escritura
+  // se haya quedado rezagada respecto al audio.
+  const limpia = (estado.lectura || "").trim();
+  if (etapa === "fin" && limpia && $vozTexto.textContent.trim() !== limpia) {
+    escribirTexto(limpia, 9000, { instant: true });
+  }
+
+  if (etapa === "idle") {
+    ultimaRonda = null;
+    $quien.textContent = "";
+    $pregunta.textContent = "";
+    pintarCartas([]);
+    escribirTexto("");
+  }
+
+  ultimaEtapa = etapa;
+}
+
+/* ---------- Lectura del estado ---------- */
+
+let fallosSeguidos = 0;
+
+async function consultarEstado() {
+  try {
+    const respuesta = await fetch(`${ARCHIVO_ESTADO}?t=${Date.now()}`, { cache: "no-store" });
+    if (!respuesta.ok) throw new Error(`HTTP ${respuesta.status}`);
+    const estado = await respuesta.json();
+    fallosSeguidos = 0;
+    aplicarEstado(estado);
+  } catch (error) {
+    fallosSeguidos++;
+    // Sin archivo de estado no hay directo: mostramos el reposo en lugar de un error.
+    if (fallosSeguidos === 3 && ultimaRonda === null) {
+      document.body.dataset.etapa = "idle";
+    }
+  }
+}
+
+/* ---------- Modo demo (para previsualizar sin estar en directo) ---------- */
+
+const DEMOS = [
+  {
+    etapa: "leyendo",
+    usuario: "Luna",
+    pregunta: "¿Él va a volver?",
+    lectura: "Veo un Tres de Copas al derecho: hay celebración, pero también hay alguien más en la mesa. El Mago invertido me dice que hubo palabras que no fueron del todo verdaderas. El Diez de Bastos cierra la tirada: no vuelve ligero, vuelve cargado. Tú decides si quieres cargar con eso.",
+    cartas: [
+      { posicion: "1. Raíz Oculta", nombre: "Tres de Copas", invertida: false, significado: "Celebración con amigos, alegría" },
+      { posicion: "2. Bloqueo Actual", nombre: "I. El Mago", invertida: true, significado: "Manipulación, talento desperdiciado" },
+      { posicion: "3. Desenlace Inmediato", nombre: "Diez de Bastos", invertida: false, significado: "Sobrecarga de responsabilidades" }
+    ]
+  },
+  {
+    etapa: "leyendo",
+    usuario: "Andre",
+    pregunta: "¿Me conviene aceptar ese trabajo?",
+    lectura: "La Estrella abre la tirada y te dice que sí hay una salida, pero no por donde estás mirando. En el bloqueo aparece un Cuatro de Espadas: te estás agotando antes de empezar. Y el desenlace es el Seis de Oros al derecho: lo que das vuelve, pero solo si cobras lo que vales. Pide el número que mereces.",
+    cartas: [
+      { posicion: "1. Raíz Oculta", nombre: "XVII. La Estrella", invertida: false, significado: "Esperanza, guía, renovación" },
+      { posicion: "2. Bloqueo Actual", nombre: "Cuatro de Espadas", invertida: false, significado: "Descanso mental, tregua" },
+      { posicion: "3. Desenlace Inmediato", nombre: "Seis de Oros", invertida: false, significado: "Generosidad equilibrada, reciprocidad" }
+    ]
+  }
+];
+
+function iniciarDemo() {
+  let i = 0;
+  const paso = () => {
+    const base = DEMOS[i % DEMOS.length];
+    const ronda = Date.now();
+    aplicarEstado({ ...base, etapa: "gracias", ronda, pregunta: "Rosa", lectura: "" });
+    setTimeout(() => aplicarEstado({ ...base, etapa: "barajando", ronda }), 3400);
+    setTimeout(() => aplicarEstado({ ...base, etapa: "leyendo", ronda }), 6000);
+    setTimeout(() => aplicarEstado({ ...base, etapa: "fin", ronda }), 20000);
+    i++;
+  };
+  paso();
+  setInterval(paso, 24000);
+}
+
+/* ---------- Escalado del lienzo 1080x1920 ---------- */
+
+const $scene = document.getElementById("scene");
+
+function escalar() {
+  const escala = Math.min(window.innerWidth / 1080, window.innerHeight / 1920);
+  $scene.style.transform = `scale(${escala})`;
+  $scene.style.left = `${(window.innerWidth - 1080 * escala) / 2}px`;
+  $scene.style.top = `${(window.innerHeight - 1920 * escala) / 2}px`;
+}
+
+window.addEventListener("resize", escalar);
+escalar();
+
+const comando = params.get("comando");
+if (comando) document.getElementById("idle-comando").textContent = comando;
+
+if (MODO_DEMO) {
+  document.body.classList.add("con-fondo");
+  iniciarDemo();
+} else {
+  consultarEstado();
+  setInterval(consultarEstado, INTERVALO_MS);
+}
+</script>
+</body>
+</html>

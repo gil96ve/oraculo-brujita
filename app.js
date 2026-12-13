@@ -653,6 +653,7 @@ async function solicitarLecturaIA(tirada, pregunta) {
     Storage.setLastReading(
       `PREGUNTA: ${pregunta}\n\n${resumen}\n\n--- LECTURA ---\n${respuesta}`
     );
+
   } catch (err) {
     throw err; // Re-lanzar para manejo en handleDrawCards
   }

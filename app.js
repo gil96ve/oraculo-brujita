@@ -205,11 +205,26 @@ function updatePriceDisplay() {
 }
 
 // ============================================================
+// MODO DEMO (?demo=1): entra a la cámara sin validar código
+// ============================================================
+
+function activarModoDemo() {
+  State.phase = "camara";
+  State.validatedCode = "demo";
+  enterCamaraRitual();
+}
+
+// ============================================================
 // AUTO-DESBLOQUEO DESDE URL (?code=XXX)
 // ============================================================
 
 function checkURLCode() {
-  const urlCode = new URLSearchParams(window.location.search).get("code");
+  const params = new URLSearchParams(window.location.search);
+  if (params.get("demo")) {
+    activarModoDemo();
+    return;
+  }
+  const urlCode = params.get("code");
   if (urlCode) {
     DOM.codeInput.value = urlCode.toUpperCase();
     handleValidateCode(true); // silent = no toast si falla
@@ -709,5 +724,6 @@ window.__BRUJITA__ = {
   State,
   CONFIG,
   Storage,
+  activarModoDemo,
   drawTest: () => handleDrawCards()
 };

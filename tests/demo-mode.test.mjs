@@ -214,6 +214,8 @@ test("generarLecturaDemo genera una lectura de demostracion con resumen y pregun
   assert.match(texto, /LECTURA DE DEMOSTRACIÓN/);
   assert.ok(texto.includes(tirada[0].posicion));
   assert.match(texto, /¿Qué quieres saber\?/);
+  assert.match(texto, /Lectura General/i);
+  assert.match(texto, /Desenlace probable/i);
 });
 
 

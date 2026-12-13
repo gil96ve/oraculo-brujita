@@ -3,7 +3,7 @@
  * Estados: UMBRAL → CÁMARA RITUAL → REVELACIÓN
  */
 
-import { extraerTiradaCruzCelta, generarResumenTirada, generarLecturaDemo } from "./tarot-engine.js?v=2";
+import { extraerTiradaCruzCelta, generarResumenTirada, generarLecturaDemo, generarLecturaGeneral } from "./tarot-engine.js?v=2";
 import { createAIClient } from "./ai-client.js?v=2";
 import { Storage } from "./storage.js?v=2";
 import {
@@ -550,15 +550,23 @@ async function handleDrawCards() {
     // 6. TIEMPO 4: Síntesis cruzada de patrones
     await hablar("Ahora bien, mira lo que se forma cuando las cartas se cruzan.", { pausaDespues: 400 });
     await hablar("Tu presente y tu desafío hablan de lo mismo. La raíz y el entorno explican el origen.", { rate: 1.07, pausaDespues: 400 });
-    await hablar("Y la corona hacia el desenlace te muestra hacia dónde se abre el camino.", { rate: 1.07, pausaDespues: 450 });
 
-    // 7. TIEMPO 5: Lectura de IA + consejo accionable
-    await hablar("Esto es lo que las cartas me susurran para ti.", { pausaDespues: 400 });
+    // 7. TIEMPO 5: Lectura general (siempre) + lectura IA
+    await hablar("Ahora te doy la lectura general de tu pregunta.", { pausaDespues: 350 });
+    const porPos = (n) => tirada.find(c => c.posicion.startsWith(`${n}.`)) || tirada[n - 1];
+    const presente = porPos(1);
+    const desafio = porPos(2);
+    const futuro = porPos(6);
+    const desenlace = porPos(10);
+    const nC = (c) => c ? `${c.nombre}${c.invertida ? ", invertida" : ""}` : "una carta clave";
+    await hablar(`Sobre lo que preguntaste, "${pregunta}".`, { rate: 1.03, pausaDespues: 250 });
+    await hablar(`El presente está marcado por ${nC(presente)}. ${presente ? presente.significado : ""}`, { rate: 1.02, pausaDespues: 250 });
+    await hablar(`El desafío principal es ${nC(desafio)}. ${desafio ? desafio.significado : ""}`, { rate: 1.02, pausaDespues: 250 });
+    await hablar(`Lo que se acerca viene con ${nC(futuro)}. ${futuro ? futuro.significado : ""}`, { rate: 1.02, pausaDespues: 250 });
+    await hablar(`El desenlace probable, según las cartas, lo marca ${nC(desenlace)}. ${desenlace ? desenlace.significado : ""}`, { rate: 1.02, pausaDespues: 300 });
+    await hablar("Si sigues el camino actual, la tendencia es avanzar con más claridad cuando tomes una decisión concreta.", { rate: 1.02, pausaDespues: 350 });
+
     await solicitarLecturaIA(tirada, pregunta);
-
-    if (State.lastReadingText) {
-      await hablar(State.lastReadingText, { rate: 1.05, pausaDespues: 250 });
-    }
 
     // 8. TIEMPO 6: Despedida ritual
     await hablar("Con esto me despido. Gracias por abrir tu energía conmigo.", { pausaDespues: 200 });
@@ -641,10 +649,19 @@ async function solicitarLecturaIA(tirada, pregunta) {
 
   try {
     let respuesta;
+    const lecturaGeneral = generarLecturaGeneral(tirada, pregunta);
     if (!State.aiClient || typeof State.aiClient.ask !== "function") {
       respuesta = generarLecturaDemo(tirada, pregunta);
     } else {
       respuesta = await State.aiClient.ask(userPrompt);
+      // Garantizar que siempre haya una lectura general que responda la pregunta
+      if (respuesta && !/lectura general/i.test(respuesta)) {
+        respuesta = `${respuesta}\n\n${lecturaGeneral}`;
+      }
+    }
+    // Garantía final: nunca dejar sin lectura general
+    if (!respuesta || !/lectura general/i.test(respuesta)) {
+      respuesta = [respuesta, lecturaGeneral].filter(Boolean).join("\n\n");
     }
     State.lastReadingText = respuesta;
 

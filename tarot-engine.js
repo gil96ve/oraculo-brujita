@@ -208,15 +208,37 @@ export function generarResumenTirada(tirada) {
  * Genera una lectura de demostración local a partir de la tirada y la pregunta.
  * Se usa en modo demo (?demo=1) cuando no hay ningún motor IA configurado.
  */
+/**
+ * Genera una lectura general final (siempre disponible, sin IA).
+ * Responde la pregunta del consultante según las cartas clave.
+ */
+export function generarLecturaGeneral(tirada, pregunta) {
+  const porPos = (n) => tirada.find(c => c.posicion.startsWith(`${n}.`)) || tirada[n - 1];
+  const presente = porPos(1);
+  const desafio = porPos(2);
+  const futuro = porPos(6);
+  const desenlace = porPos(10);
+  const nombreCarta = (c) => c ? `${c.nombre}${c.invertida ? " (invertida)" : ""}` : "una carta clave";
+  const sentido = (c) => c ? c.significado.toLowerCase() : "un cambio importante";
+
+  return `### Lectura General
+Sobre tu pregunta ("${pregunta}"), las cartas muestran esto.
+Hoy te sostiene ${nombreCarta(presente)}: ${sentido(presente)}.
+El principal bloqueo es ${nombreCarta(desafio)}: ${sentido(desafio)}.
+Lo que viene próximo se mueve con ${nombreCarta(futuro)}: ${sentido(futuro)}.
+Desenlace probable según la tirada: ${nombreCarta(desenlace)} marca ${sentido(desenlace)}.
+Si sigues el camino actual, la tendencia es avanzar con más claridad, siempre que tomes una decisión concreta.`;
+}
+
 export function generarLecturaDemo(tirada, pregunta) {
   const resumen = generarResumenTirada(tirada);
+  const general = generarLecturaGeneral(tirada, pregunta);
   const porPos = (n) => tirada.find(c => c.posicion.startsWith(`${n}.`)) || tirada[n - 1];
   const presente = porPos(1);
   const desafio = porPos(2);
   const raiz = porPos(3);
   const futuro = porPos(6);
   const entorno = porPos(8);
-  const desenlace = porPos(10);
 
   const nombreCarta = (c) => c ? `${c.nombre}${c.invertida ? " (invertida)" : ""}` : "una carta clave";
   const sentido = (c) => c ? c.significado.toLowerCase() : "un cambio importante";
@@ -234,9 +256,8 @@ El entorno se refleja en ${nombreCarta(entorno)}, así que no todo depende solo 
 Lo que viene en el corto plazo se asoma con ${nombreCarta(futuro)}: ${sentido(futuro)}.
 Esto indica un movimiento gradual, no un salto brusco.
 
-### Veredicto Final con Consejo Accionable
-Lectura general según tus cartas: con ${nombreCarta(desenlace)} como desenlace, la tendencia es que la situación se defina por ${sentido(desenlace)}.
-Sobre tu pregunta ("${pregunta}"), las cartas apuntan a que verás claridad si actúas desde la calma y no desde la prisa.
+${general}
+
 Consejo: elige una acción concreta esta semana que esté alineada con lo que quieres y sosténla.
 
 Resumen de la tirada:

@@ -798,18 +798,17 @@ body::before {
 /* Grid de Pergaminos (Cartas) */
 .parchment-grid {
   display: grid;
-  grid-template-columns: repeat(5, 1fr);
-  gap: var(--space-md);
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: var(--space-lg);
   margin-bottom: var(--space-xl);
+  align-items: start;
 }
 
 .parchment {
-  background:
-    linear-gradient(145deg, #1A1220 0%, #140E1A 100%),
-    url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.05' numOctaves='3'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.03'/%3E%3C/svg%3E");
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-sm);
-  padding: var(--space-md);
+  background: transparent;
+  border: none;
+  border-radius: 0;
+  padding: 0;
   position: relative;
   transform-style: preserve-3d;
   perspective: 1000px;
@@ -818,29 +817,7 @@ body::before {
 }
 
 .parchment::before {
-  content: "";
-  position: absolute;
-  top: -1px;
-  left: -1px;
-  right: -1px;
-  bottom: -1px;
-  border-radius: var(--radius-sm);
-  border: 1px solid transparent;
-  background: linear-gradient(135deg, var(--color-gold-old), transparent 60%) border-box;
-  -webkit-mask: linear-gradient(#fff, #fff) padding-box, linear-gradient(#fff, #fff) border-box;
-  mask: linear-gradient(#fff, #fff) padding-box, linear-gradient(#fff, #fff) border-box;
-  -webkit-mask-composite: xor;
-  mask-composite: exclude;
-  opacity: 0;
-  transition: opacity var(--motion-base);
-}
-
-.parchment:hover::before {
-  opacity: 1;
-}
-
-.parchment.reversed::before {
-  background: linear-gradient(135deg, var(--color-witch-rose), transparent 60%) border-box;
+  content: none;
 }
 
 @keyframes parchmentReveal {
@@ -1035,13 +1012,9 @@ body::before {
 
   .offer-price { width: 100%; }
 
-  .parchment-grid { grid-template-columns: repeat(2, 1fr); gap: var(--space-sm); }
+  .parchment-grid { grid-template-columns: repeat(2, 1fr); gap: var(--space-md); }
 
-  .parchment { padding: var(--space-sm); }
-
-  .parchment-name { font-size: var(--text-xs); }
-
-  .parchment-meaning { font-size: 0.65rem; }
+  .parchment { padding: 0; }
 
   .ai-config-grid { grid-template-columns: 1fr; }
 
@@ -1053,7 +1026,7 @@ body::before {
 }
 
 @media (max-width: 400px) {
-  .parchment-grid { grid-template-columns: 1fr; }
+  .parchment-grid { grid-template-columns: repeat(2, 1fr); gap: var(--space-sm); }
 }
 
 /* ---- Focus visible global ---- */
@@ -1077,27 +1050,27 @@ body::before {
    ============================================================ */
 .parchment-card-image {
   width: 100%;
-  height: 110px;
-  margin: var(--space-sm) 0;
+  margin: 0;
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   justify-content: center;
-  overflow: hidden;
-  border-radius: var(--radius-sm);
-  background: rgba(201, 168, 76, 0.05);
-  border: 1px solid rgba(201, 168, 76, 0.15);
+  overflow: visible;
+  border-radius: 0;
+  background: transparent;
+  border: none;
 }
 
 .parchment-card-image img,
 .parchment-card-image svg {
-  width: 82px;
+  width: min(100%, 180px);
   height: auto;
-  max-height: 96px;
+  max-height: none;
   object-fit: contain;
   display: block;
   margin: 0 auto;
   opacity: 1;
-  border-radius: 4px;
+  border-radius: 6px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
 }
 
 /* Carta invertida: voltear la imagen */

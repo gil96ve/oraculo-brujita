@@ -147,8 +147,27 @@ async function createReading(request, env, origin) {
 
   const body = await readJson(request);
   const prompt = typeof body.prompt === "string" ? body.prompt.trim() : "";
+  const pregunta = typeof body.pregunta === "string" ? body.pregunta.trim().slice(0, 500) : "";
+  const cartas = typeof body.cartas === "string" ? body.cartas.trim().slice(0, 4000) : "";
   if (!prompt || prompt.length > 12000) {
     return json({ error: "La consulta está vacía o supera el límite permitido." }, 400, origin, env);
+  }
+
+  // Memoria de lecturas previas (no repetir)
+  let memoryContext = "";
+  if (env.DB && typeof env.DB.prepare === "function") {
+    try {
+      const prev = await env.DB.prepare(
+        `SELECT pregunta, cartas, lectura, created_at FROM lecturas WHERE code_hash = ?1 ORDER BY id DESC LIMIT 3`
+      ).bind(claims.sub).all();
+      const rows = (prev && prev.results) || [];
+      if (rows.length > 0) {
+        const resumenPrevio = rows.map((r, i) => `Lectura previa ${i + 1} (pregunta: ${String(r.pregunta||"").slice(0,180)}): ${String(r.lectura||"").slice(0,500)}`).join("\n---\n");
+        memoryContext = `\n\nCONTEXTO DE LECTURAS PREVIAS (no repitas el mismo texto ni el mismo consejo; varía el enfoque, pero mantén coherencia):\n${resumenPrevio}`;
+      }
+    } catch (_e) {
+      // sin memoria si falla DB
+    }
   }
 
   const controller = new AbortController();
@@ -166,7 +185,7 @@ async function createReading(request, env, origin) {
         model: env.OPENROUTER_MODEL,
         messages: [
           { role: "system", content: SYSTEM_PROMPT },
-          { role: "user", content: prompt }
+          { role: "user", content: prompt + memoryContext }
         ],
         temperature: 0.7,
         max_tokens: 800
@@ -183,6 +202,18 @@ async function createReading(request, env, origin) {
     if (!reading) {
       return json({ error: "El proveedor devolvió una respuesta vacía." }, 502, origin, env);
     }
+
+    // Guardar lectura (memoria)
+    if (env.DB && typeof env.DB.prepare === "function") {
+      try {
+        await env.DB.prepare(
+          `INSERT INTO lecturas (code_hash, pregunta, cartas, lectura) VALUES (?1, ?2, ?3, ?4)`
+        ).bind(claims.sub, pregunta || prompt.slice(0,200), cartas || "", reading.slice(0, 8000)).run();
+      } catch (_e) {
+        // no bloquear la respuesta por fallo de guardado
+      }
+    }
+
     return json({ reading }, 200, origin, env);
   } catch (error) {
     if (error.name === "AbortError") {

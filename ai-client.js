@@ -54,19 +54,19 @@ export class AIClient {
     if (baseURL) this.baseURL = baseURL;
   }
 
-  async ask(userPrompt, customSystemPrompt = null) {
+  async ask(userPrompt, customSystemPrompt = null, meta = {}) {
     const systemPrompt = customSystemPrompt || SYSTEM_PROMPT_BRUJITA;
 
     if (this.provider === "ollama") {
       return this._askOllama(systemPrompt, userPrompt);
     } else if (this.provider === "worker") {
-      return this._askWorker(userPrompt);
+      return this._askWorker(userPrompt, meta);
     } else {
       return this._askOpenRouter(systemPrompt, userPrompt);
     }
   }
 
-  async _askWorker(userPrompt) {
+  async _askWorker(userPrompt, meta = {}) {
     if (!this.baseURL) {
       throw new Error("Falta configurar el servidor de acceso");
     }
@@ -84,7 +84,7 @@ export class AIClient {
           "Content-Type": "application/json",
           "Authorization": `Bearer ${this.apiKey}`
         },
-        body: JSON.stringify({ prompt: userPrompt }),
+        body: JSON.stringify({ prompt: userPrompt, ...meta }),
         signal: controller.signal
       });
 

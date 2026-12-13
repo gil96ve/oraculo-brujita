@@ -750,7 +750,10 @@ async function solicitarLecturaIA(tirada, pregunta) {
     if (!State.aiClient || typeof State.aiClient.ask !== "function") {
       respuesta = generarLecturaDemo(tirada, pregunta);
     } else {
-      respuesta = await State.aiClient.ask(userPrompt);
+      respuesta = await State.aiClient.ask(userPrompt, null, {
+        pregunta,
+        cartas: resumen
+      });
       // Garantizar que siempre haya una lectura general que responda la pregunta
       if (respuesta && !/lectura general/i.test(respuesta)) {
         respuesta = `${respuesta}\n\n${lecturaGeneral}`;

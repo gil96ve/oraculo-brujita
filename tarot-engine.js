@@ -212,6 +212,47 @@ export function generarResumenTirada(tirada) {
  * Genera una lectura general final (siempre disponible, sin IA).
  * Responde la pregunta del consultante según las cartas clave.
  */
+function contarPor(arr, fn) {
+  const m = new Map();
+  for (const x of arr) { const k = fn(x); if(!k) continue; m.set(k, (m.get(k)||0)+1); }
+  return m;
+}
+
+export function analizarCombinaciones(tirada) {
+  const porPos = (n) => tirada.find(c => c.posicion.startsWith(`${n}.`)) || tirada[n - 1];
+  const p = (n) => porPos(n);
+  const nombre = (c) => c ? c.nombre : "carta";
+  const inv = (c) => c && c.invertida;
+  const lineas = [];
+
+  // Núcleo 1-2
+  lineas.push(`Núcleo (1-2): ${nombre(p(1))} con ${nombre(p(2))} indica que el tema central se define por la tensión entre situación y bloqueo.`);
+  // Raíz-entorno 3-8
+  lineas.push(`Raíz/entorno (3-8): ${nombre(p(3))} muestra la causa profunda y ${nombre(p(8))} refleja la presión externa.`);
+  // Tiempo 4-6
+  lineas.push(`Tiempo (4-6): ${nombre(p(4))} se aleja mientras ${nombre(p(6))} marca el próximo movimiento.`);
+  // Meta/desenlace 5-10
+  lineas.push(`Meta/desenlace (5-10): ${nombre(p(5))} es lo que buscas conscientemente y ${nombre(p(10))} marca la tendencia si nada cambia.`);
+  // Actitud/temores 7-9
+  lineas.push(`Actitud/temores (7-9): ${nombre(p(7))} describe tu postura y ${nombre(p(9))} revela deseo o miedo que influye.`);
+
+  // Patrones por palo/tipo
+  const palos = contarPor(tirada, c => c.palo || c.tipo);
+  const dominante = [...palos.entries()].sort((a,b)=>b[1]-a[1])[0];
+  if (dominante && dominante[1] >= 3) {
+    const mapa = { bastos:"acción/energía/conflicto", copas:"emociones/vínculos", espadas:"mente/decisiones/tensión", oros:"materia/trabajo/estabilidad", mayor:"lecciones de vida y cambios importantes" };
+    lineas.push(`Patrón dominante: ${dominante[0]} (${dominante[1]} cartas) → énfasis en ${mapa[dominante[0]] || "un tema marcado"}.`);
+  }
+  const invertidas = tirada.filter(inv).length;
+  if (invertidas >= 5) lineas.push(`Muchas cartas invertidas (${invertidas}/10): hay bloqueos internos o procesos retrasados.`);
+  else if (invertidas <= 2) lineas.push(`Pocas invertidas (${invertidas}/10): la energía fluye con más claridad externa.`);
+
+  const mayores = tirada.filter(c => c.tipo === "mayor").length;
+  if (mayores >= 4) lineas.push(`Alto número de Arcanos Mayores (${mayores}): tema de vida importante, no algo menor.`);
+
+  return lineas;
+}
+
 export function generarLecturaGeneral(tirada, pregunta) {
   const porPos = (n) => tirada.find(c => c.posicion.startsWith(`${n}.`)) || tirada[n - 1];
   const presente = porPos(1);
@@ -226,6 +267,7 @@ export function generarLecturaGeneral(tirada, pregunta) {
   const desenlace = porPos(10);
   const nombreCarta = (c) => c ? `${c.nombre}${c.invertida ? " (invertida)" : ""}` : "una carta clave";
   const sentido = (c) => c ? c.significado.toLowerCase() : "un cambio importante";
+  const combos = analizarCombinaciones(tirada).slice(0, 4).map(x => `- ${x}`).join("\n");
 
   return `### Lectura General
 Sobre tu pregunta ("${pregunta}"), las cartas responden esto.
@@ -234,6 +276,8 @@ Raíz y entorno: ${nombreCarta(raiz)} revela el origen (${sentido(raiz)}), mient
 Camino: lo que se aleja (${nombreCarta(pasado)}) deja paso a un futuro inmediato marcado por ${nombreCarta(futuro)} (${sentido(futuro)}). Tu actitud (${nombreCarta(actitud)}) y tu corona/meta (${nombreCarta(corona)}) inclinan el resultado.
 Esperanzas y temores: ${nombreCarta(esperanzas)} señala ${sentido(esperanzas)}.
 Desenlace probable (tendencia, no sentencia): ${nombreCarta(desenlace)} indica ${sentido(desenlace)}. Si sigues el camino actual, la respuesta a tu pregunta se orienta hacia ese desenlace, con ajustes según tu actitud.
+Claves de combinación:
+${combos}
 Consejo: toma hoy una decisión concreta alineada con ${nombreCarta(corona)} y sosténla durante esta semana.`;
 }
 

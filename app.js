@@ -3,7 +3,7 @@
  * Estados: UMBRAL → CÁMARA RITUAL → REVELACIÓN
  */
 
-import { extraerTiradaCruzCelta, generarResumenTirada, generarLecturaDemo, generarLecturaGeneral } from "./tarot-engine.js?v=2";
+import { extraerTiradaCruzCelta, generarResumenTirada, generarLecturaDemo, generarLecturaGeneral, analizarCombinaciones } from "./tarot-engine.js?v=2";
 import { createAIClient } from "./ai-client.js?v=2";
 import { Storage } from "./storage.js?v=2";
 import {
@@ -736,7 +736,8 @@ function returnToAccessGate() {
 
 async function solicitarLecturaIA(tirada, pregunta) {
   const resumen = generarResumenTirada(tirada);
-  const userPrompt = `Pregunta del consultante: "${pregunta}"\n\nCartas extraídas:\n${resumen}\n\nPide al final una LECTURA GENERAL clara que responda la pregunta del consultante según las cartas: qué tendencia muestran y qué va a pasar si sigue el camino actual.`;
+  const combos = analizarCombinaciones(tirada).join("\n");
+  const userPrompt = `Pregunta del consultante: "${pregunta}"\n\nCartas extraídas:\n${resumen}\n\nClaves de combinación (úsalas, no las ignores):\n${combos}\n\nPide al final una LECTURA GENERAL clara que responda la pregunta del consultante según las cartas: qué tendencia muestran y qué va a pasar si sigue el camino actual.`;
 
   // Mostrar estado "canalizando"
   DOM.witchReading.classList.remove("hidden");

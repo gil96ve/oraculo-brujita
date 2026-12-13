@@ -65,6 +65,8 @@ function cacheDOM() {
   DOM.ritualWorkspace = document.getElementById("ritual-workspace");
   DOM.workspaceGreeting = document.getElementById("workspace-title");
   DOM.questionTextarea = document.getElementById("user-question");
+  DOM.questionVessel = document.querySelector(".question-vessel");
+  DOM.questionDisplay = document.getElementById("question-display");
   DOM.aiConfigVeil = document.getElementById("ai-config-veil");
   DOM.secureAINotice = document.getElementById("secure-ai-notice");
   DOM.providerSelect = document.getElementById("provider-select");
@@ -507,6 +509,11 @@ async function handleDrawCards() {
   Storage.setLastReading("");
   Storage.setLastQuestion(pregunta);
   DOM.btnCopy.classList.add("hidden");
+  if (DOM.questionVessel) DOM.questionVessel.hidden = true;
+  if (DOM.questionDisplay) {
+    DOM.questionDisplay.textContent = `Tu pregunta: ${pregunta}`;
+    DOM.questionDisplay.hidden = false;
+  }
 
   setButtonLoading(DOM.btnDraw, true, "⏳ Barajando y canalizando...");
 
@@ -729,6 +736,8 @@ function handleNewReading() {
   DOM.readingActions.hidden = true;
   DOM.parchmentGrid.innerHTML = "";
   DOM.questionTextarea.value = "";
+  if (DOM.questionVessel) DOM.questionVessel.hidden = false;
+  if (DOM.questionDisplay) { DOM.questionDisplay.textContent = ""; DOM.questionDisplay.hidden = true; }
   DOM.questionTextarea.focus();
 }
 

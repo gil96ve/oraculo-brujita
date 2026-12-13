@@ -622,6 +622,14 @@ body::before {
   margin-bottom: var(--space-lg);
 }
 
+.question-display {
+  margin-top: var(--space-sm);
+  font-size: var(--text-sm);
+  color: var(--color-gold-pale);
+  font-style: italic;
+  line-height: 1.5;
+}
+
 .question-label {
   display: block;
   font-size: var(--text-sm);

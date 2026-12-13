@@ -540,6 +540,11 @@ function handleVoiceReading() {
 async function handleDrawCards() {
   if (State.isDrawing) return;
 
+  if (State.hasCompletedReading) {
+    showToast("Esta consulta ya terminó. Vuelve al inicio para una nueva consulta.", "info");
+    return;
+  }
+
   const pregunta = DOM.questionTextarea.value.trim();
   if (!pregunta) {
     showToast("Formula tu pregunta primero. Las cartas necesitan dirección.", "error");
@@ -609,7 +614,7 @@ async function handleDrawCards() {
 
       const describe = (carta) => {
         // No mencionar posición ni orientación al usuario; la orientación ya influyó en el significado.
-        return `${carta.nombre}. ${carta.significado}`;
+        return `${carta.nombre}: ${carta.significado}`;
       };
 
       if (b) {
@@ -664,7 +669,7 @@ async function handleDrawCards() {
       cards: tirada.map(c => ({ nombre: c.nombre, invertida: c.invertida, posicion: c.posicion }))
     });
 
-    // Resetear cuadro de pregunta para la próxima consulta
+    // Resetear cuadro de pregunta y finalizar sesión (una consulta por pago)
     State.hasCompletedReading = true;
     DOM.questionTextarea.value = "";
     if (DOM.questionVessel) DOM.questionVessel.hidden = false;
@@ -673,6 +678,15 @@ async function handleDrawCards() {
       DOM.questionDisplay.textContent = `Última pregunta: ${pregunta}`;
       DOM.questionDisplay.hidden = false;
     }
+    // Consumir sesión: una sola consulta por pago
+    State.validatedCode = null;
+    State.accessToken = null;
+    try { Storage.clearAccessToken(); Storage.clearSession(); } catch {}
+    if (DOM.btnNewReading) DOM.btnNewReading.textContent = "Volver al inicio";
+    setTimeout(() => {
+      // volver al inicio después de mostrar la lectura
+      if (!DOM.isSpeaking) handleNewReading();
+    }, 15000);
 
   } catch (err) {
     console.error("Error en tirada:", err);
@@ -804,10 +818,14 @@ async function handleCopyReading() {
 }
 
 function handleNewReading() {
-  // Reset solo la revelación, mantener código válido
+  // Una consulta por pago: al finalizar/volver, regresar al inicio.
   State.currentTirada = null;
   State.currentQuestion = null;
   State.lastReadingText = null;
+  State.validatedCode = null;
+  State.accessToken = null;
+  State.hasCompletedReading = false;
+  try { Storage.clearAccessToken(); Storage.clearSession(); } catch {}
 
   DOM.revelationChamber.classList.add("hidden");
   DOM.revelationChamber.hidden = true;
@@ -820,7 +838,18 @@ function handleNewReading() {
   if (DOM.questionVessel) DOM.questionVessel.hidden = false;
   if (DOM.workspaceHeader) DOM.workspaceHeader.hidden = false;
   if (DOM.questionDisplay) { DOM.questionDisplay.textContent = ""; DOM.questionDisplay.hidden = true; }
-  DOM.questionTextarea.focus();
+  if (DOM.btnNewReading) DOM.btnNewReading.textContent = "🔄 Nueva Consulta";
+
+  // Volver a la página de inicio
+  State.phase = "umbral";
+  DOM.avatarAltar.hidden = false;
+  DOM.ritualBadge.hidden = false;
+  DOM.offerVeil.hidden = false;
+  DOM.ritualDivider.hidden = false;
+  DOM.unlockChamber.hidden = false;
+  DOM.workspace.classList.add("hidden");
+  DOM.workspace.hidden = true;
+  window.scrollTo({ top: 0, behavior: "smooth" });
 }
 
 // ============================================================

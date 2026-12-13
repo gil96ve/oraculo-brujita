@@ -201,6 +201,25 @@ export function generarResumenTirada(tirada) {
 }
 
 // ============================================================
+// LECTURA DE DEMOSTRACIÓN (sin IA)
+// ============================================================
+
+/**
+ * Genera una lectura de demostración local a partir de la tirada y la pregunta.
+ * Se usa en modo demo (?demo=1) cuando no hay ningún motor IA configurado.
+ */
+export function generarLecturaDemo(tirada, pregunta) {
+  const resumen = generarResumenTirada(tirada);
+  return `LECTURA DE DEMOSTRACIÓN (sin IA)
+Pregunta: ${pregunta}
+
+Resumen de la tirada:
+${resumen}
+
+Esto es una lectura de demostración generada localmente, sin conexión con un modelo de IA.`;
+}
+
+// ============================================================
 // EXPORTS ADICIONALES PARA TESTING/DEBUG
 // ============================================================
 

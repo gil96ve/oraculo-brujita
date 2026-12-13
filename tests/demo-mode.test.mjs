@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
+import { extraerTiradaCruzCelta, generarLecturaDemo } from "../tarot-engine.js";
 import { test } from "node:test";
 
 class FakeElement {
@@ -204,4 +205,13 @@ test("expired access returns the user to the code-entry gate", async () => {
   assert.equal(sessionStored.has("tarot_access_token"), false);
   assert.equal(elements.get("ritual-workspace").hidden, true);
   assert.notEqual(selectors.get(".unlock-chamber").style.display, "none");
+});
+
+
+test("generarLecturaDemo genera una lectura de demostracion con resumen y pregunta", () => {
+  const tirada = extraerTiradaCruzCelta();
+  const texto = generarLecturaDemo(tirada, "¿Qué quieres saber?");
+  assert.match(texto, /LECTURA DE DEMOSTRACIÓN/);
+  assert.ok(texto.includes(tirada[0].posicion));
+  assert.match(texto, /¿Qué quieres saber\?/);
 });

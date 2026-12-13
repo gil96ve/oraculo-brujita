@@ -3,86 +3,152 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Oráculo Privado | Lectura Profunda de 10 Cartas</title>
+  <meta name="description" content="La Brujita del Oráculo — Lectura Completa de 10 Cartas (Cruz Celta). Desbloquea tu destino." />
+  <meta name="theme-color" content="#0A060C" />
+  <title>La Brujita del Oráculo | Cruz Celta Completa</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;500;600&family=DM+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="style.css" />
 </head>
 <body>
-  <div class="container">
-    <header class="hero">
-      <div class="avatar-frame">
-        <img src="assets/avatar-brujita.png" alt="Oráculo Brujita" onerror="this.onerror=null;this.src='assets/avatar-brujita.svg'" />
-      </div>
-      <span class="badge">✨ Visto en TikTok Live</span>
-      <h1>Tu Lectura Completa de 10 Cartas</h1>
-      <p class="subtitle">En el directo viste apenas 3 cartas. Aquí abrimos la <strong>Cruz Celta completa</strong> para revelar lo que realmente ocurre en tu camino.</p>
-    </header>
+  <main class="ritual-chamber" role="main">
 
-    <!-- Paso 1: Oferta y desbloqueo -->
-    <section class="card-panel">
-      <div class="offer-box">
-        <div>
-          <h2>🔮 Sesión Privada Cruz Celta (10 Cartas)</h2>
-          <ul class="benefits">
-            <li>✔ Diagnóstico exacto de tu situación actual y bloqueos ocultos</li>
-            <li>✔ Qué piensa o siente la otra persona / entorno</li>
-            <li>✔ Desenlace real y consejo accionable paso a paso</li>
-          </ul>
+    <!-- ===== AVATAR ALTAR ===== -->
+    <div class="avatar-altar" aria-hidden="true"></div>
+
+    <!-- ===== BADGE ===== -->
+    <div class="ritual-badge" aria-hidden="true">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" width="14" height="14" aria-hidden="true"><polygon points="12 2 15 9 22 9 17 14 19 21 12 17 5 21 7 14 2 9 9 9"/></svg>
+      <span>Visto en TikTok Live</span>
+    </div>
+
+    <!-- ===== ESTADO 1: UMBRAL (Oferta + Unlock) ===== -->
+    <section class="offer-veil" aria-labelledby="offer-title">
+      <header class="offer-header">
+        <h2 id="offer-title" class="offer-title">Sesión Privada <span style="color:var(--color-witch-rose)">Cruz Celta</span> (10 Cartas)</h2>
+        <div class="offer-price">
+          <span class="price-amount" id="price-display">$5 USD</span>
+          <span class="price-note">Entrega inmediata en pantalla</span>
         </div>
-        <div class="price-tag">
-          <span class="amount" id="price-display">$10 USD</span>
-          <span class="note">Entrega inmediata en pantalla</span>
-        </div>
-      </div>
+      </header>
+
+      <ul class="offer-benefits" role="list">
+        <li><span class="benefit-sigil" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5"/></svg></span> Diagnóstico exacto de tu situación actual y bloqueos ocultos</li>
+        <li><span class="benefit-sigil" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5"/></svg></span> Qué piensa o siente la otra persona / entorno</li>
+        <li><span class="benefit-sigil" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5"/></svg></span> Desenlace real y consejo accionable paso a paso</li>
+      </ul>
 
       <div class="payment-actions">
-        <a id="btn-pagar" href="#" target="_blank" rel="noopener noreferrer" class="btn-primary">
-          Solicitar Acceso / Pagar Sesión
+        <a id="btn-pagar" href="#" target="_blank" rel="noopener noreferrer" class="btn-ritual btn-primary btn-full">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M21 15V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v10"/><path d="M7 10h10M7 14h10"/><path d="M7 18h10"/></svg>
+          Solicitar Acceso / Pagar por Telegram
         </a>
       </div>
-
-      <hr class="divider" />
-
-      <!-- Área de desbloqueo -->
-      <div class="unlock-section">
-        <label for="access-code">¿Ya tienes tu código de acceso? Ingrésalo aquí:</label>
-        <div class="code-row">
-          <input type="text" id="access-code" placeholder="Ej: TAROT-VIP" autocomplete="off" />
-          <button id="btn-validar" class="btn-secondary">Desbloquear Tirada</button>
-        </div>
-        <p id="code-status" class="status-msg"></p>
-      </div>
     </section>
 
-    <!-- Panel de lectura desbloqueado -->
-    <section id="reading-workspace" class="card-panel hidden">
-      <h3>Formula tu pregunta con claridad</h3>
-      <textarea id="user-question" rows="3" placeholder="Escribe aquí tu situación o pregunta exacta..."></textarea>
+    <hr class="ritual-divider" aria-hidden="true" />
 
-      <details class="api-config">
-        <summary>⚙️ Configuración de Motor IA (Gratuito)</summary>
-        <div class="config-grid">
-          <label class="field-label" for="provider-select">Proveedor de IA</label>
-          <select id="provider-select">
-            <option value="ollama">Ollama Local (localhost:11434 - 100% Gratis)</option>
-            <option value="openrouter">OpenRouter (Modelo Gratuito en la Nube)</option>
-          </select>
-          <label class="field-label" for="model-name">Modelo</label>
-          <input type="text" id="model-name" value="llama3.2:3b" />
-          <label class="field-label" for="api-key">API Key (solo requerida para OpenRouter)</label>
-          <input type="password" id="api-key" placeholder="sk-or-v1-..." />
+    <section class="unlock-chamber" aria-labelledby="unlock-title">
+      <label id="unlock-title" for="access-code" class="unlock-label">¿Ya tienes tu código de acceso? Ingrésalo aquí:</label>
+      <div class="code-vessel">
+        <div class="code-input-wrapper">
+          <input
+            type="text"
+            id="access-code"
+            class="code-input"
+            placeholder="Ej: TAROT-VIP"
+            autocomplete="off"
+            spellcheck="false"
+            aria-describedby="code-status"
+          />
         </div>
+        <button id="btn-validar" class="btn-ritual btn-secondary" aria-label="Desbloquear tirada">Desbloquear</button>
+      </div>
+      <p id="code-status" class="code-status" aria-live="polite"></p>
+    </section>
+
+    <!-- ===== ESTADO 2: CÁMARA RITUAL (Pregunta + Config IA) ===== -->
+    <section id="ritual-workspace" class="ritual-workspace hidden" aria-labelledby="workspace-title" hidden>
+      <header class="workspace-header">
+        <h2 id="workspace-title" class="workspace-greeting">Bienvenido, consultante.</h2>
+        <p class="workspace-invitation">Formula tu pregunta con claridad. <span class="witch-voice">Las cartas no mienten — solo revelan lo que callas.</span></p>
+      </header>
+
+      <div class="question-vessel">
+        <label for="user-question" class="question-label">Tu pregunta</label>
+        <textarea
+          id="user-question"
+          class="question-textarea"
+          rows="4"
+          placeholder="Escribe aquí tu situación o pregunta exacta..."
+          aria-describedby="question-hint"
+        ></textarea>
+        <span id="question-hint" style="font-size:var(--text-xs);color:var(--color-mirror-silver);">Sé específico: nombres, contexto, lo que realmente necesitas saber.</span>
+      </div>
+
+      <details id="ai-config-veil" class="ai-config-veil">
+        <summary class="ai-config-summary" aria-expanded="false">
+          <span class="ai-config-title">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg>
+            Configuración del Motor IA (Gratuito)
+          </span>
+          <svg class="ai-config-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
+        </summary>
+        <div class="ai-config-grid">
+          <div class="config-field">
+            <label for="provider-select">Proveedor</label>
+            <select id="provider-select">
+              <option value="ollama">Ollama Local (localhost:11434 — 100% Gratis)</option>
+              <option value="openrouter">OpenRouter (Modelo Gratuito en la Nube)</option>
+            </select>
+          </div>
+          <div class="config-field">
+            <label for="model-name">Modelo</label>
+            <input type="text" id="model-name" value="llama3.2:3b" placeholder="ej. llama3.2:3b" />
+          </div>
+          <div class="config-field">
+            <label for="api-key">API Key (solo OpenRouter)</label>
+            <input type="password" id="api-key" placeholder="sk-or-v1-..." autocomplete="off" />
+          </div>
+        </div>
+        <p class="config-privacy">Si eliges OpenRouter, tu pregunta y las cartas se envían a ese servicio. La clave se conserva temporalmente en esta pestaña.</p>
       </details>
+      <p id="secure-ai-notice" class="config-privacy" hidden>Tu pregunta y las cartas se procesan con OpenRouter a través del servidor seguro.</p>
 
-      <button id="btn-draw" class="btn-primary full-width">Barajar y Revelar Mis 10 Cartas</button>
+      <button id="btn-draw" class="btn-ritual btn-primary btn-full">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5"/></svg>
+        Barajar y Revelar Mis 10 Cartas
+      </button>
+    </section>
 
-      <div id="cards-grid" class="cards-grid"></div>
-      <div id="ai-output" class="ai-output hidden"></div>
-      <div id="reading-actions" class="reading-actions hidden">
-        <button id="btn-copy" class="btn-secondary">📋 Copiar Lectura Completa</button>
+    <!-- ===== ESTADO 3: REVELACIÓN (Pergaminos + Lectura) ===== -->
+    <section id="revelation-chamber" class="revelation-chamber hidden" aria-labelledby="revelation-title" hidden>
+      <header class="revelation-header">
+        <h2 id="revelation-title" class="revelation-title">CRUZ CELTA — 10 PERGAMINOS</h2>
+      </header>
+
+      <div id="parchment-grid" class="parchment-grid" role="list" aria-label="Tus 10 cartas de la Cruz Celta"></div>
+
+      <section id="witch-reading" class="witch-reading hidden" aria-labelledby="reading-title" hidden>
+        <!-- Contenido inyectado por ui-renderer -->
+      </section>
+
+      <div id="reading-actions" class="reading-actions hidden" hidden>
+        <button id="btn-copy" class="btn-ritual btn-secondary">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+          Copiar Lectura Completa
+        </button>
+        <button id="btn-new-reading" class="btn-ritual btn-danger">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"/></svg>
+          Nueva Consulta
+        </button>
       </div>
     </section>
-  </div>
 
-  <script src="app.js"></script>
+  </main>
+
+  <!-- Módulos ES6 -->
+  <script type="module" src="app.js"></script>
 </body>
 </html>

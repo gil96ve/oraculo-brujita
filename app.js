@@ -78,6 +78,22 @@ function cacheDOM() {
   DOM.readingActions = document.getElementById("reading-actions");
   DOM.btnCopy = document.getElementById("btn-copy");
   DOM.btnNewReading = document.getElementById("btn-new-reading");
+  DOM.btnVoice = document.getElementById("btn-voice");
+  DOM.cardLaunch = document.getElementById("card-launch-animation");
+  DOM.launchCards = [
+    document.getElementById("launch-card-1"),
+    document.getElementById("launch-card-2"),
+    document.getElementById("launch-card-3"),
+    document.getElementById("launch-card-4"),
+    document.getElementById("launch-card-5"),
+    document.getElementById("launch-card-6"),
+    document.getElementById("launch-card-7"),
+    document.getElementById("launch-card-8"),
+    document.getElementById("launch-card-9"),
+    document.getElementById("launch-card-10")
+  ];
+  DOM.synth = window.speechSynthesis;
+  DOM.isSpeaking = false;
 }
 
 // ============================================================
@@ -115,6 +131,7 @@ function bindEvents() {
   // Acciones post-lectura
   DOM.btnCopy.addEventListener("click", handleCopyReading);
   DOM.btnNewReading.addEventListener("click", handleNewReading);
+  DOM.btnVoice.addEventListener("click", handleVoiceReading);
 
   // Botón pagar (Telegram)
   DOM.btnPagar.addEventListener("click", (e) => {
@@ -288,6 +305,116 @@ function enterCamaraRitual() {
 }
 
 // ============================================================
+// ANIMACIÓN DE CARTAS LANZÁNDOSE
+// ============================================================
+
+function runCardLaunchAnimation() {
+  const viewportW = window.innerWidth;
+  const viewportH = window.innerHeight;
+  const centerX = viewportW / 2;
+  const centerY = viewportH / 2;
+
+  DOM.cardLaunch.classList.remove("hidden");
+
+  // Posiciones de destino aleatorias alrededor del centro
+  const positions = [];
+  for (let i = 0; i < 10; i++) {
+    const angle = (i / 10) * Math.PI * 2;
+    const r = 120 + i * 40;
+    const tx = centerX + Math.cos(angle) * r - 35;
+    const ty = centerY + Math.sin(angle) * r - 50;
+    positions.push({ tx, ty, rot: (Math.random() * 40 - 20) });
+  }
+
+  DOM.launchCards.forEach((card, i) => {
+    const pos = positions[i];
+    card.style.setProperty("--tx", `${pos.tx}px`);
+    card.style.setProperty("--ty", `${pos.ty}px`);
+    card.style.setProperty("--rot", `${pos.rot}deg`);
+    card.style.opacity = "0";
+    card.style.transform = "translate3d(-100vh, -150vh, 0) rotate(-45deg) scale(0.3)";
+    card.style.transition = "none";
+
+    // Forzar reflow
+    void card.offsetWidth;
+
+    card.style.transition = "all 1.2s cubic-bezier(0.25, 0.46, 0.45, 0.94)";
+    card.style.opacity = "1";
+    card.style.transform = `translate3d(${pos.tx}px, ${pos.ty}px, 0) rotate(${pos.rot}deg) scale(1)`;
+  });
+
+  return new Promise(resolve => {
+    setTimeout(() => {
+      DOM.cardLaunch.classList.add("hidden");
+      resolve();
+    }, 1400);
+  });
+}
+
+// ============================================================
+// SÍNTESIS DE VOZ (Voz femenina humanizada)
+// ============================================================
+
+function handleVoiceReading() {
+  if (!DOM.isSpeaking) {
+    speakReading();
+  } else {
+    stopVoiceReading();
+  }
+}
+
+function speakReading() {
+  const textEl = DOM.witchReading.querySelector(".reading-content");
+  if (!textEl) return;
+
+  const text = textEl.textContent.replace(/\*\*/g, "").replace(/###/g, "").replace(/#{1,4}\s+/g, "").trim();
+  if (!text) return;
+
+  DOM.isSpeaking = true;
+  DOM.btnVoice.textContent = "⏹️ Detener Lectura";
+
+  const utterance = new SpeechSynthesisUtterance(text);
+  utterance.lang = "es-ES";
+  utterance.rate = 1.0;
+  utterance.pitch = 1.1;
+  utterance.volume = 1.0;
+
+  // Intentar seleccionar voz femenina en español
+  const voices = window.speechSynthesis.getVoices();
+  const femaleVoice = voices.find(v =>
+    v.lang.startsWith("es") &&
+    (v.name.toLowerCase().includes("female") ||
+     v.name.toLowerCase().includes("mujer") ||
+     v.name.toLowerCase().includes("girl") ||
+     v.name.toLowerCase().includes("es-es") ||
+     v.name.includes("Google") ||
+     v.name.includes("Microsoft"))
+  ) || voices.find(v => v.lang.startsWith("es"));
+
+  if (femaleVoice) {
+    utterance.voice = femaleVoice;
+  }
+
+  utterance.onend = () => {
+    DOM.isSpeaking = false;
+    DOM.btnVoice.textContent = "🔊 Escuchar Lectura (Voz Femenina)";
+  };
+
+  utterance.onerror = () => {
+    DOM.isSpeaking = false;
+    DOM.btnVoice.textContent = "🔊 Escuchar Lectura (Voz Femenina)";
+  };
+
+  window.speechSynthesis.speak(utterance);
+}
+
+function stopVoiceReading() {
+  window.speechSynthesis.cancel();
+  DOM.isSpeaking = false;
+  DOM.btnVoice.textContent = "🔊 Escuchar Lectura (Voz Femenina)";
+}
+
+// ============================================================
 // MANEJO DE TIRADA (CÁMARA → REVELACIÓN)
 // ============================================================
 
@@ -315,14 +442,17 @@ async function handleDrawCards() {
     const tirada = extraerTiradaCruzCelta();
     State.currentTirada = tirada;
 
-    // 2. Renderizar pergaminos
+    // 2. Animación de cartas lanzándose
+    await runCardLaunchAnimation();
+
+    // 3. Renderizar pergaminos
     renderParchmentGrid(tirada, DOM.parchmentGrid);
 
-    // 3. Mostrar cámara de revelación
+    // 4. Mostrar cámara de revelación
     DOM.revelationChamber.classList.remove("hidden");
     DOM.revelationChamber.hidden = false;
 
-    // 4. Solicitar lectura a IA
+    // 5. Solicitar lectura a IA
     await solicitarLecturaIA(tirada, pregunta);
 
     // 5. Guardar en historial

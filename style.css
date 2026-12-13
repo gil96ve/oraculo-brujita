@@ -1077,3 +1077,120 @@ body::before {
   background: rgba(201, 168, 76, 0.3);
   color: var(--color-gold-pale);
 }
+
+/* ============================================================
+   ANIMACIÓN DE CARTAS LANZÁNDOSE (Lanzamiento ritual)
+   ============================================================ */
+.card-launch {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  background: var(--color-abyss);
+  z-index: 1000;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--font-display);
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+}
+
+.card-launch.hidden {
+  display: none !important;
+}
+
+.launch-text {
+  color: var(--color-gold-pale);
+  font-size: var(--text-xl);
+  margin-bottom: var(--space-xl);
+  text-shadow: 0 0 20px rgba(201, 168, 76, 0.4);
+  animation: textPulse 2s ease-in-out infinite;
+}
+
+.launch-line {
+  position: absolute;
+  width: 2px;
+  height: 100%;
+  background: linear-gradient(to bottom, transparent, var(--color-gold-old), transparent);
+  opacity: 0.3;
+  z-index: 1;
+}
+
+#launch-line-1 { left: 20%; animation: lineSweep 3s ease-in-out infinite; }
+#launch-line-2 { left: 50%; animation: lineSweep 3s ease-in-out infinite 1s; }
+#launch-line-3 { left: 80%; animation: lineSweep 3s ease-in-out infinite 2s; }
+
+.launch-card {
+  position: absolute;
+  width: 70px;
+  height: 100px;
+  background:
+    linear-gradient(145deg, #1A1220 0%, #140E1A 100%),
+    url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.05' numOctaves='3'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.03'/%3E%3C/svg%3E");
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  box-shadow: 0 20px 40px rgba(0,0,0,0.6);
+  z-index: 2;
+  opacity: 0;
+}
+
+@keyframes textPulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.6; }
+}
+
+@keyframes lineSweep {
+  0% { transform: scaleY(0); transform-origin: top; }
+  50% { transform: scaleY(1); transform-origin: top; }
+  100% { transform: scaleY(0); transform-origin: bottom; }
+}
+
+@keyframes cardFlyIn {
+  0% {
+    opacity: 0;
+    transform: translate3d(-100vh, -150vh, 0) rotate(-45deg) scale(0.3);
+  }
+  60% {
+    opacity: 1;
+    transform: translate3d(10px, -30px, 0) rotate(5deg) scale(1.1);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(var(--tx), var(--ty), 0) rotate(var(--rot)) scale(1);
+  }
+}
+
+@keyframes cardSettle {
+  0% { transform: translate3d(var(--tx), var(--ty), 0) rotate(var(--rot)) scale(1.1); }
+  100% { transform: translate3d(var(--tx), var(--ty), 0) rotate(var(--rot)) scale(1); }
+}
+
+/* Botón de voz */
+.btn-voice {
+  background: linear-gradient(135deg, var(--color-witch-rose) 0%, #B85A82 100%);
+  color: white;
+}
+
+.btn-voice:hover:not(:disabled) {
+  box-shadow: 0 8px 30px rgba(212, 122, 158, 0.5);
+  transform: translateY(-2px);
+}
+
+.btn-voice:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .card-launch * {
+    animation: none !important;
+    transition: none !important;
+  }
+  .launch-card {
+    opacity: 1 !important;
+    transform: none !important;
+  }
+}

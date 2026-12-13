@@ -623,11 +623,22 @@ body::before {
 }
 
 .question-display {
-  margin-top: var(--space-sm);
+  margin-top: var(--space-xs);
   font-size: var(--text-sm);
-  color: var(--color-gold-pale);
-  font-style: italic;
+  color: var(--color-mirror-silver);
+  font-style: normal;
   line-height: 1.5;
+  opacity: 0.9;
+}
+
+.revelation-header {
+  margin-bottom: var(--space-md);
+}
+
+.revelation-title {
+  font-size: 1rem;
+  letter-spacing: 0.08em;
+  color: var(--color-mirror-silver);
 }
 
 .question-label {

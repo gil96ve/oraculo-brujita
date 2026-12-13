@@ -65,6 +65,7 @@ function cacheDOM() {
   // Cámara ritual
   DOM.ritualWorkspace = document.getElementById("ritual-workspace");
   DOM.workspaceGreeting = document.getElementById("workspace-title");
+  DOM.workspaceHeader = document.querySelector(".workspace-header");
   DOM.questionTextarea = document.getElementById("user-question");
   DOM.questionVessel = document.querySelector(".question-vessel");
   DOM.questionDisplay = document.getElementById("question-display");
@@ -511,6 +512,7 @@ async function handleDrawCards() {
   Storage.setLastQuestion(pregunta);
   DOM.btnCopy.classList.add("hidden");
   if (DOM.questionVessel) DOM.questionVessel.hidden = true;
+  if (DOM.workspaceHeader) DOM.workspaceHeader.hidden = true;
   if (DOM.questionDisplay) {
     DOM.questionDisplay.textContent = `Tu pregunta: ${pregunta}`;
     DOM.questionDisplay.hidden = false;
@@ -552,6 +554,9 @@ async function handleDrawCards() {
         el.classList.toggle("is-speaking", active);
         el.classList.toggle("is-dimmed", !active && indices.length > 0);
       });
+      if (indices.length > 0 && cards[indices[0]] && typeof cards[indices[0]].scrollIntoView === "function") {
+        cards[indices[0]].scrollIntoView({ behavior: "smooth", block: "nearest", inline: "nearest" });
+      }
     };
     for (let i = 0; i < tirada.length; i += 2) {
       const a = tirada[i];
@@ -625,6 +630,7 @@ async function handleDrawCards() {
     State.hasCompletedReading = true;
     DOM.questionTextarea.value = "";
     if (DOM.questionVessel) DOM.questionVessel.hidden = false;
+    if (DOM.workspaceHeader) DOM.workspaceHeader.hidden = false;
     if (DOM.questionDisplay) {
       DOM.questionDisplay.textContent = `Última pregunta: ${pregunta}`;
       DOM.questionDisplay.hidden = false;
@@ -770,6 +776,7 @@ function handleNewReading() {
   DOM.parchmentGrid.innerHTML = "";
   DOM.questionTextarea.value = "";
   if (DOM.questionVessel) DOM.questionVessel.hidden = false;
+  if (DOM.workspaceHeader) DOM.workspaceHeader.hidden = false;
   if (DOM.questionDisplay) { DOM.questionDisplay.textContent = ""; DOM.questionDisplay.hidden = true; }
   DOM.questionTextarea.focus();
 }

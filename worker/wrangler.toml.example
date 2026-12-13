@@ -1,0 +1,16 @@
+name = "oraculo-access-api"
+main = "src/index.js"
+compatibility_date = "2024-12-01"
+
+# Configura estas variables en tu entorno/Cloudflare:
+# [vars]
+# ALLOWED_ORIGIN = "https://gil96ve.github.io"
+# ADMIN_TOKEN = "..."
+# ACCESS_CODE_PEPPER = "..."
+# ACCESS_TOKEN_SECRET = "..."
+
+# D1 (base de datos de pagos/clientes)
+# [[d1_databases]]
+# binding = "DB"
+# database_name = "oraculo-brujita-db"
+# database_id = "REEMPLAZAR_CON_TU_ID"

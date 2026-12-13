@@ -225,6 +225,16 @@ Uso personal / educativo. Sin garantías.
 
 ---
 
+## Registro de pagos (Paso 4)
+
+La web incluye un formulario de registro (nombre, contacto, referencia de pago). El worker expone `POST /payments/register` y guarda en D1 (tabla `clientes_pagos`, ver `worker/schema.sql`).
+
+Configura un D1 binding `DB` en `worker/wrangler.toml` (ver `worker/wrangler.toml.example`) y aplica el esquema:
+
+```bash
+wrangler d1 execute oraculo-brujita-db --file=worker/schema.sql
+```
+
 ## Modo demo (sin código de acceso)
 
 Abre `index.html?demo=1` para saltar el umbral de acceso. Si no hay ningún motor IA configurado (sin Ollama/OpenRouter), la lectura se genera con la lectura de demostración local (`generarLecturaDemo`). Con IA configurada, el flujo usa la IA normalmente.

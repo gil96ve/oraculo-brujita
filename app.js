@@ -61,6 +61,11 @@ function cacheDOM() {
   DOM.codeInput = document.getElementById("access-code");
   DOM.btnValidar = document.getElementById("btn-validar");
   DOM.codeStatus = document.getElementById("code-status");
+  DOM.payNombre = document.getElementById("pay-nombre");
+  DOM.payContacto = document.getElementById("pay-contacto");
+  DOM.payReferencia = document.getElementById("pay-referencia");
+  DOM.btnRegistrarPago = document.getElementById("btn-registrar-pago");
+  DOM.payStatus = document.getElementById("pay-status");
 
   // Cámara ritual
   DOM.ritualWorkspace = document.getElementById("ritual-workspace");
@@ -125,6 +130,9 @@ function bindEvents() {
     if (e.key === "Enter") handleValidateCode();
   });
   DOM.codeInput.addEventListener("input", () => setInputState(DOM.codeInput, "idle"));
+
+  // Registro de pago
+  if (DOM.btnRegistrarPago) DOM.btnRegistrarPago.addEventListener("click", handleRegisterPayment);
 
   // Config IA
   DOM.providerSelect.addEventListener("change", handleProviderChange);
@@ -247,6 +255,40 @@ function checkURLCode() {
 // ============================================================
 // VALIDACIÓN DE CÓDIGO (UMBRAL → CÁMARA)
 // ============================================================
+
+async function handleRegisterPayment() {
+  const nombre = (DOM.payNombre?.value || "").trim();
+  const contacto = (DOM.payContacto?.value || "").trim();
+  const referencia_pago = (DOM.payReferencia?.value || "").trim();
+  if (!nombre || !contacto) {
+    showStatus(DOM.payStatus, "Escribe tu nombre y un contacto (WhatsApp/Telegram).", "error");
+    return;
+  }
+  if (!CONFIG.ACCESS_API_URL) {
+    showStatus(DOM.payStatus, "Registro no disponible en este momento (falta configurar el servidor).", "error");
+    return;
+  }
+  const btn = DOM.btnRegistrarPago;
+  const original = btn ? btn.textContent : "";
+  if (btn) { btn.disabled = true; btn.textContent = "Guardando..."; }
+  try {
+    const res = await fetch(`${CONFIG.ACCESS_API_URL.replace(/\/+$/, "")}/payments/register`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ nombre, contacto, referencia_pago })
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error || "No se pudo guardar el registro.");
+    showStatus(DOM.payStatus, data.message || "Registro recibido.", "success");
+    if (DOM.payNombre) DOM.payNombre.value = "";
+    if (DOM.payContacto) DOM.payContacto.value = "";
+    if (DOM.payReferencia) DOM.payReferencia.value = "";
+  } catch (err) {
+    showStatus(DOM.payStatus, err.message || "Error al registrar.", "error");
+  } finally {
+    if (btn) { btn.disabled = false; btn.textContent = original; }
+  }
+}
 
 async function handleValidateCode(silent = false) {
   const rawCode = DOM.codeInput.value.trim().toUpperCase();

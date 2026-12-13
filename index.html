@@ -49,6 +49,31 @@
 
     <hr class="ritual-divider" aria-hidden="true" />
 
+    <section class="payment-register" aria-labelledby="payment-register-title">
+      <h2 id="payment-register-title" class="unlock-label">Registro de pago</h2>
+      <p class="config-hint">Déjanos tus datos para validar tu pago y enviarte tu código. Solo usamos esta información para tu acceso.</p>
+      <div class="ai-config-grid" style="margin-top:0.75rem;">
+        <div class="ai-field">
+          <label class="ai-label" for="pay-nombre">Nombre</label>
+          <input id="pay-nombre" class="ai-input" type="text" placeholder="Tu nombre" autocomplete="name" />
+        </div>
+        <div class="ai-field">
+          <label class="ai-label" for="pay-contacto">Contacto (WhatsApp/Telegram)</label>
+          <input id="pay-contacto" class="ai-input" type="text" placeholder="@usuario o +57..." />
+        </div>
+        <div class="ai-field">
+          <label class="ai-label" for="pay-referencia">Referencia de pago</label>
+          <input id="pay-referencia" class="ai-input" type="text" placeholder="N° referencia / comprobante" />
+        </div>
+      </div>
+      <div class="code-vessel" style="margin-top:0.75rem;">
+        <button id="btn-registrar-pago" class="btn-ritual btn-secondary" type="button">Registrar datos</button>
+      </div>
+      <p id="pay-status" class="code-status" aria-live="polite"></p>
+    </section>
+
+    <hr class="ritual-divider" aria-hidden="true" />
+
     <section class="unlock-chamber" aria-labelledby="unlock-title">
       <label id="unlock-title" for="access-code" class="unlock-label">¿Ya tienes tu código de acceso? Ingrésalo aquí:</label>
       <div class="code-vessel">

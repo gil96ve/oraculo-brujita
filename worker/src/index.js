@@ -51,6 +51,9 @@ export async function handleRequest(request, env) {
     if (request.method === "POST" && url.pathname === "/validate") {
       return await validateCode(request, env, origin);
     }
+    if (request.method === "POST" && url.pathname === "/payments/register") {
+      return await registerPayment(request, env, origin);
+    }
     if (request.method === "POST" && url.pathname === "/reading") {
       return await createReading(request, env, origin);
     }
@@ -62,6 +65,30 @@ export async function handleRequest(request, env) {
     console.error("Access API error:", error);
     return json({ error: "Error interno del servidor." }, 500, origin, env);
   }
+}
+
+async function registerPayment(request, env, origin) {
+  const body = await readJson(request);
+  const nombre = String(body.nombre || "").trim().slice(0, 120);
+  const contacto = String(body.contacto || "").trim().slice(0, 120);
+  const referencia_pago = String(body.referencia_pago || "").trim().slice(0, 120);
+  const monto = String(body.monto || "").trim().slice(0, 60);
+  const codigo = String(body.codigo || "").trim().toUpperCase().slice(0, 40);
+  const notas = String(body.notas || "").trim().slice(0, 300);
+
+  if (!nombre || !contacto) {
+    throw new RequestError("Nombre y contacto son obligatorios.", 400);
+  }
+  if (!env.DB || typeof env.DB.prepare !== "function") {
+    throw new RequestError("Base de datos no configurada.", 503);
+  }
+
+  await env.DB.prepare(
+    `INSERT INTO clientes_pagos (nombre, contacto, referencia_pago, monto, codigo, estado, notas)
+     VALUES (?1, ?2, ?3, ?4, ?5, 'pendiente', ?6)`
+  ).bind(nombre, contacto, referencia_pago, monto, codigo, notas).run();
+
+  return json({ ok: true, message: "Registro recibido. Te contactaremos para validar el pago." }, 201, origin, env);
 }
 
 async function issueCode(request, env, origin) {

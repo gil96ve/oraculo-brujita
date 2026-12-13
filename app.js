@@ -302,6 +302,9 @@ function enterCamaraRitual() {
 
   // Focus en textarea
   setTimeout(() => DOM.questionTextarea.focus(), 300);
+
+  // Voz automática: saludo y pregunta
+  setTimeout(() => vozBienvenida(), 400);
 }
 
 // ============================================================
@@ -352,65 +355,111 @@ function runCardLaunchAnimation() {
 }
 
 // ============================================================
-// SÍNTESIS DE VOZ (Voz femenina humanizada)
+// SÍNTESIS DE VOZ (Voz femenina humanizada + cola de frases)
 // ============================================================
 
-function handleVoiceReading() {
-  if (!DOM.isSpeaking) {
-    speakReading();
-  } else {
-    stopVoiceReading();
-  }
+let vozFemenina = null;
+
+// Chrome carga las voces de forma asíncrona: las refrescamos cuando estén listas
+if ("speechSynthesis" in window) {
+  window.speechSynthesis.onvoiceschanged = () => { vozFemenina = null; };
 }
 
-function speakReading() {
-  const textEl = DOM.witchReading.querySelector(".reading-content");
-  if (!textEl) return;
-
-  const text = textEl.textContent.replace(/\*\*/g, "").replace(/###/g, "").replace(/#{1,4}\s+/g, "").trim();
-  if (!text) return;
-
-  DOM.isSpeaking = true;
-  DOM.btnVoice.textContent = "⏹️ Detener Lectura";
-
-  const utterance = new SpeechSynthesisUtterance(text);
-  utterance.lang = "es-ES";
-  utterance.rate = 0.95;   // Ritmo pausado y natural
-  utterance.pitch = 1.15;  // Tono ligeramente más alto = voz femenina
-  utterance.volume = 1.0;
-
-  // Seleccionar la mejor voz femenina en español disponible
+function seleccionarVozFemenina() {
+  if (vozFemenina) return vozFemenina;
   const voices = window.speechSynthesis.getVoices();
   const nombresFemeninos = ["helena", "monica", "mónica", "elvira", "lucia", "lucía",
     "maria", "maría", "female", "mujer", "google español", "google es",
     "microsoft helena", "microsoft elvira", "zira", "es-es"];
   const esVoices = voices.filter(v => v.lang.toLowerCase().startsWith("es"));
-  const femaleVoice = esVoices.find(v =>
+  vozFemenina = esVoices.find(v =>
     nombresFemeninos.some(n => v.name.toLowerCase().includes(n))
   ) || esVoices.find(v => !/david|pablo|jorge|alex|male|hombre/i.test(v.name))
-    || esVoices[0];
-
-  if (femaleVoice) {
-    utterance.voice = femaleVoice;
-  }
-
-  utterance.onend = () => {
-    DOM.isSpeaking = false;
-    DOM.btnVoice.textContent = "🔊 Escuchar Lectura (Voz Femenina)";
-  };
-
-  utterance.onerror = () => {
-    DOM.isSpeaking = false;
-    DOM.btnVoice.textContent = "🔊 Escuchar Lectura (Voz Femenina)";
-  };
-
-  window.speechSynthesis.speak(utterance);
+    || esVoices[0] || null;
+  return vozFemenina;
 }
 
-function stopVoiceReading() {
+/**
+ * Habla un texto con voz femenina y resuelve la Promise al terminar.
+ * @param {string} texto
+ * @param {object} opciones - { rate, pitch, pausaDespues }
+ */
+function hablar(texto, opciones = {}) {
+  return new Promise(resolve => {
+    if (!texto || !texto.trim() || !("speechSynthesis" in window)) {
+      resolve();
+      return;
+    }
+    const limpio = texto.replace(/\*\*/g, "").replace(/###/g, "").replace(/#{1,4}\s+/g, "").trim();
+    const utterance = new SpeechSynthesisUtterance(limpio);
+    utterance.lang = "es-ES";
+    utterance.rate = opciones.rate ?? 0.95;
+    utterance.pitch = opciones.pitch ?? 1.15;
+    utterance.volume = 1.0;
+    const voz = seleccionarVozFemenina();
+    if (voz) utterance.voice = voz;
+
+    utterance.onend = () => setTimeout(resolve, opciones.pausaDespues ?? 150);
+    utterance.onerror = () => resolve();
+    window.speechSynthesis.speak(utterance);
+  });
+}
+
+function detenerVoz() {
   window.speechSynthesis.cancel();
+}
+
+/** Voz automática: saludo + pregunta al abrir la cámara ritual */
+async function vozBienvenida() {
+  detenerVoz();
+  await hablar("Bienvenida, consultante. Yo soy la Brujita del Oráculo.", { pausaDespues: 300 });
+  await hablar("He sentido tu energía antes de que escribieras. Dime ahora, ¿cuál es tu pregunta?", { pausaDespues: 200 });
+}
+
+/** Voz automática: lee la pregunta, anuncia las cartas y va leyendo cada una */
+async function vozLecturaCompleta(pregunta, tirada, lecturaIA) {
+  detenerVoz();
+  DOM.isSpeaking = true;
+  DOM.btnVoice.textContent = "⏹️ Detener Lectura";
+
+  await hablar("Gracias. He escuchado tu pregunta.", { pausaDespues: 200 });
+  await hablar(`Preguntas: ${pregunta}`, { rate: 0.92, pausaDespues: 500 });
+  await hablar("Voy a lanzar las diez cartas sobre la mesa, una por una, mientras el oráculo habla.", { pausaDespues: 400 });
+
+  // Leer cada carta a medida que aparece (el render ocurre en paralelo)
+  for (let i = 0; i < tirada.length; i++) {
+    const carta = tirada[i];
+    const orientacion = carta.invertida ? "invertida" : "al derecho";
+    await hablar(`Carta ${i + 1}, ${carta.posicion.split("—")[0].trim()}. ${carta.nombre}, ${orientacion}. ${carta.significado}.`, {
+      rate: 0.95,
+      pausaDespues: 250
+    });
+  }
+
+  await hablar("Ahora, esto es lo que las cartas me susurran para ti.", { pausaDespues: 400 });
+  if (lecturaIA) {
+    await hablar(lecturaIA, { rate: 0.92, pausaDespues: 200 });
+  }
+
   DOM.isSpeaking = false;
   DOM.btnVoice.textContent = "🔊 Escuchar Lectura (Voz Femenina)";
+}
+
+function handleVoiceReading() {
+  if (DOM.isSpeaking) {
+    detenerVoz();
+    DOM.isSpeaking = false;
+    DOM.btnVoice.textContent = "🔊 Escuchar Lectura (Voz Femenina)";
+    return;
+  }
+  const lectura = State.lastReadingText;
+  if (!lectura) return;
+  DOM.isSpeaking = true;
+  DOM.btnVoice.textContent = "⏹️ Detener Lectura";
+  hablar(lectura).then(() => {
+    DOM.isSpeaking = false;
+    DOM.btnVoice.textContent = "🔊 Escuchar Lectura (Voz Femenina)";
+  });
 }
 
 // ============================================================
@@ -441,20 +490,45 @@ async function handleDrawCards() {
     const tirada = extraerTiradaCruzCelta();
     State.currentTirada = tirada;
 
-    // 2. Animación de cartas lanzándose
+    // 2. Voz: la Brujita lee la pregunta y anuncia el lanzamiento
+    detenerVoz();
+    DOM.isSpeaking = true;
+    DOM.btnVoice.textContent = "⏹️ Detener Lectura";
+    await hablar("Gracias. He escuchado tu pregunta.", { pausaDespues: 200 });
+    await hablar(`Preguntas: ${pregunta}`, { rate: 0.92, pausaDespues: 500 });
+    await hablar("Voy a lanzar las diez cartas sobre la mesa, una por una.", { pausaDespues: 400 });
+
+    // 3. Animación inicial de barajado
     await runCardLaunchAnimation();
 
-    // 3. Renderizar pergaminos
-    renderParchmentGrid(tirada, DOM.parchmentGrid);
-
-    // 4. Mostrar cámara de revelación
+    // 4. Mostrar cámara de revelación vacía
+    DOM.parchmentGrid.innerHTML = "";
     DOM.revelationChamber.classList.remove("hidden");
     DOM.revelationChamber.hidden = false;
 
-    // 5. Solicitar lectura a IA
+    // 5. Lanzar y leer cada carta UNA A UNA
+    for (let i = 0; i < tirada.length; i++) {
+      const carta = tirada[i];
+      renderParchmentGrid(tirada.slice(0, i + 1), DOM.parchmentGrid);
+      const orientacion = carta.invertida ? "invertida" : "al derecho";
+      await hablar(
+        `Carta ${i + 1}. ${carta.posicion.split("—")[0].trim()}. ${carta.nombre}, ${orientacion}. ${carta.significado}.`,
+        { rate: 0.95, pausaDespues: 200 }
+      );
+    }
+
+    // 6. Solicitar lectura a IA
+    await hablar("Ahora, esto es lo que las cartas me susurran para ti.", { pausaDespues: 400 });
     await solicitarLecturaIA(tirada, pregunta);
 
-    // 5. Guardar en historial
+    // 7. Voz: leer la lectura completa de la Brujita
+    if (State.lastReadingText) {
+      await hablar(State.lastReadingText, { rate: 0.92, pausaDespues: 200 });
+    }
+    DOM.isSpeaking = false;
+    DOM.btnVoice.textContent = "🔊 Escuchar Lectura (Voz Femenina)";
+
+    // 8. Guardar en historial
     Storage.addToHistory({
       code: State.validatedCode,
       question: pregunta,

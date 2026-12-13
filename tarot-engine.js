@@ -216,18 +216,25 @@ export function generarLecturaGeneral(tirada, pregunta) {
   const porPos = (n) => tirada.find(c => c.posicion.startsWith(`${n}.`)) || tirada[n - 1];
   const presente = porPos(1);
   const desafio = porPos(2);
+  const raiz = porPos(3);
+  const pasado = porPos(4);
+  const corona = porPos(5);
   const futuro = porPos(6);
+  const actitud = porPos(7);
+  const entorno = porPos(8);
+  const esperanzas = porPos(9);
   const desenlace = porPos(10);
   const nombreCarta = (c) => c ? `${c.nombre}${c.invertida ? " (invertida)" : ""}` : "una carta clave";
   const sentido = (c) => c ? c.significado.toLowerCase() : "un cambio importante";
 
   return `### Lectura General
-Sobre tu pregunta ("${pregunta}"), las cartas muestran esto.
-Hoy te sostiene ${nombreCarta(presente)}: ${sentido(presente)}.
-El principal bloqueo es ${nombreCarta(desafio)}: ${sentido(desafio)}.
-Lo que viene próximo se mueve con ${nombreCarta(futuro)}: ${sentido(futuro)}.
-Desenlace probable según la tirada: ${nombreCarta(desenlace)} marca ${sentido(desenlace)}.
-Si sigues el camino actual, la tendencia es avanzar con más claridad, siempre que tomes una decisión concreta.`;
+Sobre tu pregunta ("${pregunta}"), las cartas responden esto.
+Núcleo (presente + desafío): ${nombreCarta(presente)} muestra ${sentido(presente)}, pero ${nombreCarta(desafio)} cruza con ${sentido(desafio)}.
+Raíz y entorno: ${nombreCarta(raiz)} revela el origen (${sentido(raiz)}), mientras el entorno (${nombreCarta(entorno)}) aporta ${sentido(entorno)}.
+Camino: lo que se aleja (${nombreCarta(pasado)}) deja paso a un futuro inmediato marcado por ${nombreCarta(futuro)} (${sentido(futuro)}). Tu actitud (${nombreCarta(actitud)}) y tu corona/meta (${nombreCarta(corona)}) inclinan el resultado.
+Esperanzas y temores: ${nombreCarta(esperanzas)} señala ${sentido(esperanzas)}.
+Desenlace probable (tendencia, no sentencia): ${nombreCarta(desenlace)} indica ${sentido(desenlace)}. Si sigues el camino actual, la respuesta a tu pregunta se orienta hacia ese desenlace, con ajustes según tu actitud.
+Consejo: toma hoy una decisión concreta alineada con ${nombreCarta(corona)} y sosténla durante esta semana.`;
 }
 
 export function generarLecturaDemo(tirada, pregunta) {

@@ -39,7 +39,8 @@ const State = {
   currentTirada: null,
   currentQuestion: null,
   aiClient: null,
-  isDrawing: false
+  isDrawing: false,
+  hasCompletedReading: false
 };
 
 // ============================================================
@@ -562,6 +563,9 @@ async function handleDrawCards() {
       const describe = (carta) => {
         const posicion = carta.posicion.split("—")[0].trim();
         const orientacion = carta.invertida ? "invertida" : "al derecho";
+        if (State.hasCompletedReading) {
+          return `${posicion}: ${carta.nombre}. ${carta.significado}`;
+        }
         return `${posicion}: ${carta.nombre}, ${orientacion}. ${carta.significado}`;
       };
 
@@ -616,6 +620,15 @@ async function handleDrawCards() {
       reading: State.lastReadingText || "",
       cards: tirada.map(c => ({ nombre: c.nombre, invertida: c.invertida, posicion: c.posicion }))
     });
+
+    // Resetear cuadro de pregunta para la próxima consulta
+    State.hasCompletedReading = true;
+    DOM.questionTextarea.value = "";
+    if (DOM.questionVessel) DOM.questionVessel.hidden = false;
+    if (DOM.questionDisplay) {
+      DOM.questionDisplay.textContent = `Última pregunta: ${pregunta}`;
+      DOM.questionDisplay.hidden = false;
+    }
 
   } catch (err) {
     console.error("Error en tirada:", err);

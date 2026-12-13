@@ -3,7 +3,7 @@
  * Estados: UMBRAL → CÁMARA RITUAL → REVELACIÓN
  */
 
-import { extraerTiradaCruzCelta, generarResumenTirada } from "./tarot-engine.js?v=2";
+import { extraerTiradaCruzCelta, generarResumenTirada, generarLecturaDemo } from "./tarot-engine.js?v=2";
 import { createAIClient } from "./ai-client.js?v=2";
 import { Storage } from "./storage.js?v=2";
 import {
@@ -632,7 +632,12 @@ async function solicitarLecturaIA(tirada, pregunta) {
   DOM.readingActions.classList.add("hidden");
 
   try {
-    const respuesta = await State.aiClient.ask(userPrompt);
+    let respuesta;
+    if (!State.aiClient || typeof State.aiClient.ask !== "function") {
+      respuesta = generarLecturaDemo(tirada, pregunta);
+    } else {
+      respuesta = await State.aiClient.ask(userPrompt);
+    }
     State.lastReadingText = respuesta;
 
     // Renderizar con typewriter
@@ -648,7 +653,6 @@ async function solicitarLecturaIA(tirada, pregunta) {
     Storage.setLastReading(
       `PREGUNTA: ${pregunta}\n\n${resumen}\n\n--- LECTURA ---\n${respuesta}`
     );
-
   } catch (err) {
     throw err; // Re-lanzar para manejo en handleDrawCards
   }

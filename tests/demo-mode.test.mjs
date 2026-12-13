@@ -215,3 +215,21 @@ test("generarLecturaDemo genera una lectura de demostracion con resumen y pregun
   assert.ok(texto.includes(tirada[0].posicion));
   assert.match(texto, /¿Qué quieres saber\?/);
 });
+
+
+test("modo demo sin IA produce lectura de demostracion", async () => {
+  window.__BRUJITA__.State.aiClient = null;
+  elements.get("user-question").value = "¿Qué viene después?";
+  const originalSetTimeout = globalThis.setTimeout;
+  const originalConsoleError = console.error;
+  globalThis.setTimeout = callback => { callback(); return 0; };
+  console.error = () => {};
+  try {
+    await elements.get("btn-draw").fire("click");
+  } finally {
+    globalThis.setTimeout = originalSetTimeout;
+    console.error = originalConsoleError;
+  }
+  assert.match(window.__BRUJITA__.State.lastReadingText, /LECTURA DE DEMOSTRACIÓN/);
+  assert.match(window.__BRUJITA__.State.lastReadingText, /¿Qué viene después\?/);
+});

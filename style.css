@@ -1088,15 +1088,20 @@ body::before {
   border: 1px solid rgba(201, 168, 76, 0.15);
 }
 
+.parchment-card-image img,
 .parchment-card-image svg {
   width: 82px;
-  height: 96px;
+  height: auto;
+  max-height: 96px;
+  object-fit: contain;
   display: block;
   margin: 0 auto;
   opacity: 1;
+  border-radius: 4px;
 }
 
 /* Carta invertida: voltear la imagen */
+.parchment.reversed .parchment-card-image img,
 .parchment.reversed .parchment-card-image svg {
   transform: rotate(180deg);
 }

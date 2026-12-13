@@ -369,12 +369,17 @@ function seleccionarVozFemenina() {
   if (vozFemenina) return vozFemenina;
   if (!window.speechSynthesis || typeof window.speechSynthesis.getVoices !== "function") return null;
   const voices = window.speechSynthesis.getVoices() || [];
-  const nombresFemeninos = ["helena", "monica", "mónica", "elvira", "lucia", "lucía",
-    "maria", "maría", "female", "mujer", "google español", "google es",
-    "microsoft helena", "microsoft elvira", "zira", "es-es"];
+  // Prioridad: voces femeninas LATINAS (México, Argentina, Colombia, España)
+  const latinas = ["monica", "mónica", "lucia", "lucía", "helena", "elvira",
+    "maria", "maría", "paulina", "sofia", "sofía", "valeria", "camila",
+    "google español", "google es-es", "google es-mx", "microsoft elvira",
+    "microsoft helena", "es-mx", "es-ar", "es-co"];
   const esVoices = voices.filter(v => v.lang.toLowerCase().startsWith("es"));
   vozFemenina = esVoices.find(v =>
-    nombresFemeninos.some(n => v.name.toLowerCase().includes(n))
+    latinas.some(n => v.name.toLowerCase().includes(n) || v.lang.toLowerCase().includes(n))
+  ) || esVoices.find(v =>
+    v.lang.toLowerCase().includes("mx") || v.lang.toLowerCase().includes("ar") ||
+    v.lang.toLowerCase().includes("co")
   ) || esVoices.find(v => !/david|pablo|jorge|alex|male|hombre/i.test(v.name))
     || esVoices[0] || null;
   return vozFemenina;
@@ -395,8 +400,8 @@ function hablar(texto, opciones = {}) {
     const limpio = texto.replace(/\*\*/g, "").replace(/###/g, "").replace(/#{1,4}\s+/g, "").trim();
     const utterance = new SpeechSynthesisUtterance(limpio);
     utterance.lang = "es-ES";
-    utterance.rate = opciones.rate ?? 0.95;
-    utterance.pitch = opciones.pitch ?? 1.15;
+    utterance.rate = opciones.rate ?? 1.08;
+    utterance.pitch = opciones.pitch ?? 1.2;
     utterance.volume = 1.0;
     const voz = seleccionarVozFemenina();
     if (voz) utterance.voice = voz;
@@ -427,7 +432,7 @@ async function vozLecturaCompleta(pregunta, tirada, lecturaIA) {
   DOM.btnVoice.textContent = "⏹️ Detener Lectura";
 
   await hablar("Gracias. He escuchado tu pregunta.", { pausaDespues: 200 });
-  await hablar(`Preguntas: ${pregunta}`, { rate: 0.92, pausaDespues: 500 });
+  await hablar(`Preguntas: ${pregunta}`, { rate: 1.05, pausaDespues: 500 });
   await hablar("Voy a lanzar las diez cartas sobre la mesa, una por una, mientras el oráculo habla.", { pausaDespues: 400 });
 
   // Leer cada carta a medida que aparece (el render ocurre en paralelo)
@@ -442,7 +447,7 @@ async function vozLecturaCompleta(pregunta, tirada, lecturaIA) {
 
   await hablar("Ahora, esto es lo que las cartas me susurran para ti.", { pausaDespues: 400 });
   if (lecturaIA) {
-    await hablar(lecturaIA, { rate: 0.92, pausaDespues: 200 });
+    await hablar(lecturaIA, { rate: 1.05, pausaDespues: 200 });
   }
 
   DOM.isSpeaking = false;
@@ -500,8 +505,8 @@ async function handleDrawCards() {
     DOM.btnVoice.textContent = "⏹️ Detener Lectura";
     await hablar("Gracias por confiar en mí. Respira hondo, estoy aquí contigo.", { pausaDespues: 350 });
     await hablar("He escuchado tu pregunta. La dejo sobre la mesa tal cual la dijiste.", { pausaDespues: 300 });
-    await hablar(`Preguntas: ${pregunta}`, { rate: 0.92, pausaDespues: 500 });
-    await hablar("Voy a barajar y a lanzar las diez cartas, una por una.", { rate: 0.96, pausaDespues: 450 });
+    await hablar(`Preguntas: ${pregunta}`, { rate: 1.05, pausaDespues: 500 });
+    await hablar("Voy a barajar y a lanzar las diez cartas, una por una.", { rate: 1.1, pausaDespues: 450 });
 
     // 3. TIEMPO 2: Animación inicial de barajado
     await runCardLaunchAnimation();
@@ -518,22 +523,22 @@ async function handleDrawCards() {
       renderParchmentGrid(tirada.slice(0, i + 1), DOM.parchmentGrid);
       const posicion = carta.posicion.split("—")[0].trim();
       const orientacion = carta.invertida ? "invertida" : "al derecho";
-      await hablar(`Carta ${numeros[i]}. ${posicion}.`, { rate: 0.96, pausaDespues: 120 });
-      await hablar(`${carta.nombre}, ${orientacion}.`, { rate: 0.96, pausaDespues: 150 });
-      await hablar(carta.significado, { rate: 0.94, pausaDespues: 200 });
+      await hablar(`Carta ${numeros[i]}. ${posicion}.`, { rate: 1.1, pausaDespues: 120 });
+      await hablar(`${carta.nombre}, ${orientacion}.`, { rate: 1.1, pausaDespues: 150 });
+      await hablar(carta.significado, { rate: 1.08, pausaDespues: 200 });
     }
 
     // 6. TIEMPO 4: Síntesis cruzada de patrones
     await hablar("Ahora bien, mira lo que se forma cuando las cartas se cruzan.", { pausaDespues: 400 });
-    await hablar("Tu presente y tu desafío hablan de lo mismo. La raíz y el entorno explican el origen.", { rate: 0.93, pausaDespues: 400 });
-    await hablar("Y la corona hacia el desenlace te muestra hacia dónde se abre el camino.", { rate: 0.93, pausaDespues: 450 });
+    await hablar("Tu presente y tu desafío hablan de lo mismo. La raíz y el entorno explican el origen.", { rate: 1.07, pausaDespues: 400 });
+    await hablar("Y la corona hacia el desenlace te muestra hacia dónde se abre el camino.", { rate: 1.07, pausaDespues: 450 });
 
     // 7. TIEMPO 5: Lectura de IA + consejo accionable
     await hablar("Esto es lo que las cartas me susurran para ti.", { pausaDespues: 400 });
     await solicitarLecturaIA(tirada, pregunta);
 
     if (State.lastReadingText) {
-      await hablar(State.lastReadingText, { rate: 0.92, pausaDespues: 250 });
+      await hablar(State.lastReadingText, { rate: 1.05, pausaDespues: 250 });
     }
 
     // 8. TIEMPO 6: Despedida ritual

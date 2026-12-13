@@ -608,12 +608,8 @@ async function handleDrawCards() {
       marcarPar(b ? [i, i + 1] : [i]);
 
       const describe = (carta) => {
-        const posicion = carta.posicion.split("—")[0].trim();
-        const orientacion = carta.invertida ? "invertida" : "al derecho";
-        if (State.hasCompletedReading) {
-          return `${posicion}: ${carta.nombre}. ${carta.significado}`;
-        }
-        return `${posicion}: ${carta.nombre}, ${orientacion}. ${carta.significado}`;
+        // No mencionar posición ni orientación al usuario; la orientación ya influyó en el significado.
+        return `${carta.nombre}. ${carta.significado}`;
       };
 
       if (b) {
@@ -625,7 +621,7 @@ async function handleDrawCards() {
     }
     marcarPar([]); // quitar resaltado al terminar
 
-    // 6. TIEMPO 4: Síntesis cruzada de patrones (según posiciones del proyecto)
+    // 6. TIEMPO 4: Síntesis cruzada (sin mencionar posición ni orientación al usuario)
     await hablar("Ahora bien, mira cómo se cruzan las cartas.", { pausaDespues: 350 });
     const porPos = (n) => tirada.find(c => c.posicion.startsWith(`${n}.`)) || tirada[n - 1];
     const presente = porPos(1);
@@ -638,19 +634,19 @@ async function handleDrawCards() {
     const entorno = porPos(8);
     const esperanzas = porPos(9);
     const desenlace = porPos(10);
-    const nC = (c) => c ? `${c.nombre}${c.invertida ? ", invertida" : ""}` : "una carta clave";
-    await hablar(`El núcleo está en ${nC(presente)} y ${nC(desafio)}: presente y desafío se tocan.`, { rate: 1.04, pausaDespues: 250 });
-    await hablar(`La raíz ${nC(raiz)} y el entorno ${nC(entorno)} explican de dónde viene esto.`, { rate: 1.04, pausaDespues: 250 });
-    await hablar(`El pasado reciente ${nC(pasado)} se aleja y la corona ${nC(corona)} apunta al desenlace.`, { rate: 1.04, pausaDespues: 250 });
+    const nC = (c) => c ? c.nombre : "una carta clave";
+    await hablar(`${nC(presente)} y ${nC(desafio)} marcan el centro de tu situación.`, { rate: 1.04, pausaDespues: 250 });
+    await hablar(`${nC(raiz)} con ${nC(entorno)} muestran lo que hay detrás y lo que te rodea.`, { rate: 1.04, pausaDespues: 250 });
+    await hablar(`${nC(pasado)} se va cerrando y ${nC(corona)} señala hacia dónde apunta esto.`, { rate: 1.04, pausaDespues: 250 });
 
     // 7. TIEMPO 5: Lectura general (siempre) + lectura IA
     await hablar("Ahora te doy la lectura general de tu pregunta.", { pausaDespues: 350 });
     await hablar(`Sobre lo que preguntaste: ${pregunta}.`, { rate: 1.03, pausaDespues: 250 });
-    await hablar(`Hoy, ${nC(presente)} marca tu presente. ${presente ? presente.significado : ""}`, { rate: 1.02, pausaDespues: 220 });
-    await hablar(`Te bloquea ${nC(desafio)}. ${desafio ? desafio.significado : ""}`, { rate: 1.02, pausaDespues: 220 });
-    await hablar(`Tu actitud es ${nC(actitud)} y tus esperanzas y temores se ven en ${nC(esperanzas)}.`, { rate: 1.02, pausaDespues: 220 });
-    await hablar(`Lo que viene en el futuro inmediato es ${nC(futuro)}. ${futuro ? futuro.significado : ""}`, { rate: 1.02, pausaDespues: 250 });
-    await hablar(`Desenlace probable, según la tirada: ${nC(desenlace)}. ${desenlace ? desenlace.significado : ""}`, { rate: 1.02, pausaDespues: 280 });
+    await hablar(`${nC(presente)} muestra lo que estás viviendo ahora. ${presente ? presente.significado : ""}`, { rate: 1.02, pausaDespues: 220 });
+    await hablar(`${nC(desafio)} pone la tensión principal. ${desafio ? desafio.significado : ""}`, { rate: 1.02, pausaDespues: 220 });
+    await hablar(`${nC(actitud)} habla de tu postura, y ${nC(esperanzas)} de lo que deseas y temes.`, { rate: 1.02, pausaDespues: 220 });
+    await hablar(`Lo que se acerca lo marca ${nC(futuro)}. ${futuro ? futuro.significado : ""}`, { rate: 1.02, pausaDespues: 250 });
+    await hablar(`El desenlace probable lo marca ${nC(desenlace)}. ${desenlace ? desenlace.significado : ""}`, { rate: 1.02, pausaDespues: 280 });
     await hablar("Si sigues el camino actual, esta es la tendencia. Consejo: toma una decisión concreta esta semana y sosténla.", { rate: 1.02, pausaDespues: 350 });
 
     await solicitarLecturaIA(tirada, pregunta);

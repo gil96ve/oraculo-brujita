@@ -212,10 +212,12 @@ test("generarLecturaDemo genera una lectura de demostracion con resumen y pregun
   const tirada = extraerTiradaCruzCelta();
   const texto = generarLecturaDemo(tirada, "¿Qué quieres saber?");
   assert.match(texto, /LECTURA DE DEMOSTRACIÓN/);
-  assert.ok(texto.includes(tirada[0].posicion));
+  assert.ok(texto.includes(tirada[0].nombre));
   assert.match(texto, /¿Qué quieres saber\?/);
   assert.match(texto, /Lectura General/i);
   assert.match(texto, /Desenlace probable/i);
+  // no exponer posición/orientación al usuario
+  assert.ok(!/AL DERECHO|INVERTIDA/.test(texto));
 });
 
 test("generarLecturaGeneral responde la pregunta e incluye cartas clave", () => {

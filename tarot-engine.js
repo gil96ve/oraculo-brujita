@@ -196,7 +196,7 @@ export function extraerTiradaCruzCelta() {
  */
 export function generarResumenTirada(tirada) {
   return tirada.map(c =>
-    `${c.posicion}: ${c.nombre} (${c.invertida ? "INVERTIDA" : "AL DERECHO"}) → Base: ${c.significado}`
+    `${c.nombre}: ${c.significado}`
   ).join("\n");
 }
 
@@ -225,16 +225,12 @@ export function analizarCombinaciones(tirada) {
   const inv = (c) => c && c.invertida;
   const lineas = [];
 
-  // Núcleo 1-2
-  lineas.push(`Núcleo (1-2): ${nombre(p(1))} con ${nombre(p(2))} indica que el tema central se define por la tensión entre situación y bloqueo.`);
-  // Raíz-entorno 3-8
-  lineas.push(`Raíz/entorno (3-8): ${nombre(p(3))} muestra la causa profunda y ${nombre(p(8))} refleja la presión externa.`);
-  // Tiempo 4-6
-  lineas.push(`Tiempo (4-6): ${nombre(p(4))} se aleja mientras ${nombre(p(6))} marca el próximo movimiento.`);
-  // Meta/desenlace 5-10
-  lineas.push(`Meta/desenlace (5-10): ${nombre(p(5))} es lo que buscas conscientemente y ${nombre(p(10))} marca la tendencia si nada cambia.`);
-  // Actitud/temores 7-9
-  lineas.push(`Actitud/temores (7-9): ${nombre(p(7))} describe tu postura y ${nombre(p(9))} revela deseo o miedo que influye.`);
+  // Combinaciones clave (sin mencionar posiciones al usuario)
+  lineas.push(`${nombre(p(1))} con ${nombre(p(2))} marca el centro del asunto: lo que vives y lo que se le opone.`);
+  lineas.push(`${nombre(p(3))} con ${nombre(p(8))} muestra la causa de fondo y la influencia del entorno.`);
+  lineas.push(`${nombre(p(4))} se aleja mientras ${nombre(p(6))} señala lo que se acerca.`);
+  lineas.push(`${nombre(p(5))} apunta a lo que buscas y ${nombre(p(10))} marca hacia dónde puede ir el desenlace.`);
+  lineas.push(`${nombre(p(7))} refleja tu postura y ${nombre(p(9))} deja ver lo que deseas y temes.`);
 
   // Patrones por palo/tipo
   const palos = contarPor(tirada, c => c.palo || c.tipo);
@@ -265,20 +261,20 @@ export function generarLecturaGeneral(tirada, pregunta) {
   const entorno = porPos(8);
   const esperanzas = porPos(9);
   const desenlace = porPos(10);
-  const nombreCarta = (c) => c ? `${c.nombre}${c.invertida ? " (invertida)" : ""}` : "una carta clave";
+  const nombreCarta = (c) => c ? c.nombre : "una carta clave";
   const sentido = (c) => c ? c.significado.toLowerCase() : "un cambio importante";
   const combos = analizarCombinaciones(tirada).slice(0, 4).map(x => `- ${x}`).join("\n");
 
   return `### Lectura General
 Sobre tu pregunta ("${pregunta}"), las cartas responden esto.
-Núcleo (presente + desafío): ${nombreCarta(presente)} muestra ${sentido(presente)}, pero ${nombreCarta(desafio)} cruza con ${sentido(desafio)}.
-Raíz y entorno: ${nombreCarta(raiz)} revela el origen (${sentido(raiz)}), mientras el entorno (${nombreCarta(entorno)}) aporta ${sentido(entorno)}.
-Camino: lo que se aleja (${nombreCarta(pasado)}) deja paso a un futuro inmediato marcado por ${nombreCarta(futuro)} (${sentido(futuro)}). Tu actitud (${nombreCarta(actitud)}) y tu corona/meta (${nombreCarta(corona)}) inclinan el resultado.
-Esperanzas y temores: ${nombreCarta(esperanzas)} señala ${sentido(esperanzas)}.
-Desenlace probable (tendencia, no sentencia): ${nombreCarta(desenlace)} indica ${sentido(desenlace)}. Si sigues el camino actual, la respuesta a tu pregunta se orienta hacia ese desenlace, con ajustes según tu actitud.
+${nombreCarta(presente)} muestra lo que estás viviendo ahora: ${sentido(presente)}. ${nombreCarta(desafio)} trae la tensión principal: ${sentido(desafio)}.
+${nombreCarta(raiz)} deja ver lo que hay detrás: ${sentido(raiz)}. ${nombreCarta(entorno)} refleja lo que te rodea: ${sentido(entorno)}.
+Lo que se va cerrando se ve en ${nombreCarta(pasado)}. Lo que se acerca se marca por ${nombreCarta(futuro)}: ${sentido(futuro)}.
+Tu postura se refleja en ${nombreCarta(actitud)}. ${nombreCarta(corona)} señala hacia dónde apunta tu meta. ${nombreCarta(esperanzas)} muestra lo que deseas y temes.
+Desenlace probable (tendencia, no sentencia): ${nombreCarta(desenlace)} indica ${sentido(desenlace)}. Si sigues el camino actual, la respuesta a tu pregunta se orienta hacia ese desenlace.
 Claves de combinación:
 ${combos}
-Consejo: toma hoy una decisión concreta alineada con ${nombreCarta(corona)} y sosténla durante esta semana.`;
+Consejo: toma hoy una decisión concreta y sosténla durante esta semana.`;
 }
 
 export function generarLecturaDemo(tirada, pregunta) {
@@ -291,7 +287,7 @@ export function generarLecturaDemo(tirada, pregunta) {
   const futuro = porPos(6);
   const entorno = porPos(8);
 
-  const nombreCarta = (c) => c ? `${c.nombre}${c.invertida ? " (invertida)" : ""}` : "una carta clave";
+  const nombreCarta = (c) => c ? c.nombre : "una carta clave";
   const sentido = (c) => c ? c.significado.toLowerCase() : "un cambio importante";
 
   return `### Diagnóstico Central

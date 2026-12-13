@@ -1162,26 +1162,10 @@ body::before {
   margin: -85px 0 0 -55px;
   border-radius: 10px;
   border: 2px solid var(--color-gold-old);
-  background:
-    radial-gradient(circle at 50% 42%, rgba(201, 168, 76, 0.2) 0%, transparent 55%),
-    repeating-linear-gradient(45deg, rgba(201, 168, 76, 0.1) 0 2px, transparent 2px 18px),
-    repeating-linear-gradient(-45deg, rgba(201, 168, 76, 0.1) 0 2px, transparent 2px 18px),
-    linear-gradient(160deg, #2A1438 0%, #1A0E24 60%, #0A060C 100%);
+  background: url("assets/cartas-dorso.jpg") center/cover no-repeat, linear-gradient(160deg, #2A1438, #0A060C);
   box-shadow: 0 18px 40px rgba(0,0,0,0.7), inset 0 0 30px rgba(0,0,0,0.6);
   opacity: 0;
   transform-origin: center center;
-}
-
-.shuffle-card::after {
-  content: "✦";
-  position: absolute;
-  inset: 12px;
-  display: grid;
-  place-items: center;
-  border: 1px solid rgba(201, 168, 76, 0.35);
-  border-radius: 6px;
-  color: rgba(201, 168, 76, 0.7);
-  font-size: 26px;
 }
 
 /* Estado 1: mazo junto en el centro */

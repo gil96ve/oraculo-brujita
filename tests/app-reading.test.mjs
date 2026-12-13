@@ -165,7 +165,9 @@ test("access is denied when the payment-validation backend is not configured", a
 
 test("expired access returns the user to the code-entry gate", async () => {
   const { State, CONFIG } = window.__BRUJITA__;
+  // Aislar estado: los tests anteriores pudieron mutar CONFIG
   CONFIG.ACCESS_API_URL = "https://access.example.test";
+  State.phase = "camara";
   State.aiClient = {
     async ask() {
       const error = new Error("Sesión expirada");

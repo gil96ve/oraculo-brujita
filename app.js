@@ -314,6 +314,8 @@ function enterCamaraRitual() {
 // ============================================================
 
 function runCardLaunchAnimation() {
+  // En entornos sin navegador (tests) no hay animación: resolver de inmediato
+  if (!window.speechSynthesis || !DOM.cardLaunch) return Promise.resolve();
   DOM.cardLaunch.classList.remove("hidden");
   DOM.cardLaunch.dataset.fase = "mazo";
   if (DOM.launchText) DOM.launchText.textContent = "Barajando las cartas...";
@@ -503,8 +505,11 @@ async function handleDrawCards() {
     await hablar(`Preguntas: ${pregunta}`, { rate: 1.05, pausaDespues: 500 });
     await hablar("Voy a barajar y a lanzar las diez cartas, una por una.", { rate: 1.1, pausaDespues: 450 });
 
-    // 3. TIEMPO 2: Animación inicial de barajado
-    await runCardLaunchAnimation();
+    // 3. TIEMPO 2: Animación de barajado (no bloquea la lectura si falla)
+    await Promise.race([
+      runCardLaunchAnimation(),
+      new Promise(resolve => setTimeout(resolve, 2900))
+    ]);
 
     // 4. Mostrar cámara de revelación vacía
     DOM.parchmentGrid.innerHTML = "";

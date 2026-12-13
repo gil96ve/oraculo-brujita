@@ -64,9 +64,9 @@ export function getCardImageSVG(nombreCarta) {
   return getCardImageHTML(nombreCarta);
 }
 
-/** Dorso de carta — diseño de rosas y lirios original 1909 */
+/** Dorso de carta — diseño original de rosas y lirios (1909) */
 export function getCardBackHTML() {
-  return `<img src="assets/sello-oraculo.svg" alt="Dorso de la carta" loading="eager" />`;
+  return `<img src="assets/cartas-dorso.jpg" alt="Dorso de la carta: rosas y lirios" loading="eager" />`;
 }
 
 export function getCardBackSVG() {

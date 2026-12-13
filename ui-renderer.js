@@ -175,8 +175,9 @@ export function renderParchmentGrid(tirada, container) {
 export function appendParchment(carta, index, container) {
   const holder = document.createElement("div");
   holder.innerHTML = renderParchment(carta, index, 0);
-  const el = holder.firstElementChild;
-  el.style.animationDelay = "0ms";
+  const el = holder.firstElementChild || holder.children?.[0];
+  if (!el) return null;
+  if (el.style) el.style.animationDelay = "0ms";
   container.appendChild(el);
   return el;
 }

@@ -367,7 +367,8 @@ if ("speechSynthesis" in window) {
 
 function seleccionarVozFemenina() {
   if (vozFemenina) return vozFemenina;
-  const voices = window.speechSynthesis.getVoices();
+  if (!window.speechSynthesis || typeof window.speechSynthesis.getVoices !== "function") return null;
+  const voices = window.speechSynthesis.getVoices() || [];
   const nombresFemeninos = ["helena", "monica", "mónica", "elvira", "lucia", "lucía",
     "maria", "maría", "female", "mujer", "google español", "google es",
     "microsoft helena", "microsoft elvira", "zira", "es-es"];
@@ -386,7 +387,8 @@ function seleccionarVozFemenina() {
  */
 function hablar(texto, opciones = {}) {
   return new Promise(resolve => {
-    if (!texto || !texto.trim() || !("speechSynthesis" in window)) {
+    if (!texto || !texto.trim() || !window.speechSynthesis ||
+        typeof SpeechSynthesisUtterance === "undefined") {
       resolve();
       return;
     }
@@ -406,7 +408,9 @@ function hablar(texto, opciones = {}) {
 }
 
 function detenerVoz() {
-  window.speechSynthesis.cancel();
+  if ("speechSynthesis" in window && window.speechSynthesis) {
+    window.speechSynthesis.cancel();
+  }
 }
 
 /** Voz automática: saludo + pregunta al abrir la cámara ritual */
@@ -490,15 +494,16 @@ async function handleDrawCards() {
     const tirada = extraerTiradaCruzCelta();
     State.currentTirada = tirada;
 
-    // 2. Voz: la Brujita lee la pregunta y anuncia el lanzamiento
+    // 2. TIEMPO 0-1: Apertura, reformulación de la pregunta y consentimiento
     detenerVoz();
     DOM.isSpeaking = true;
     DOM.btnVoice.textContent = "⏹️ Detener Lectura";
-    await hablar("Gracias. He escuchado tu pregunta.", { pausaDespues: 200 });
+    await hablar("Gracias por confiar en mí. Respira hondo, estoy aquí contigo.", { pausaDespues: 350 });
+    await hablar("He escuchado tu pregunta. La dejo sobre la mesa tal cual la dijiste.", { pausaDespues: 300 });
     await hablar(`Preguntas: ${pregunta}`, { rate: 0.92, pausaDespues: 500 });
-    await hablar("Voy a lanzar las diez cartas sobre la mesa, una por una.", { pausaDespues: 400 });
+    await hablar("Voy a barajar y a lanzar las diez cartas, una por una.", { rate: 0.96, pausaDespues: 450 });
 
-    // 3. Animación inicial de barajado
+    // 3. TIEMPO 2: Animación inicial de barajado
     await runCardLaunchAnimation();
 
     // 4. Mostrar cámara de revelación vacía
@@ -506,25 +511,33 @@ async function handleDrawCards() {
     DOM.revelationChamber.classList.remove("hidden");
     DOM.revelationChamber.hidden = false;
 
-    // 5. Lanzar y leer cada carta UNA A UNA
+    // 5. TIEMPO 3: Lanzar y leer cada carta en 3 capas (posición → carta → significado ligado)
+    const numeros = ["uno", "dos", "tres", "cuatro", "cinco", "seis", "siete", "ocho", "nueve", "diez"];
     for (let i = 0; i < tirada.length; i++) {
       const carta = tirada[i];
       renderParchmentGrid(tirada.slice(0, i + 1), DOM.parchmentGrid);
+      const posicion = carta.posicion.split("—")[0].trim();
       const orientacion = carta.invertida ? "invertida" : "al derecho";
-      await hablar(
-        `Carta ${i + 1}. ${carta.posicion.split("—")[0].trim()}. ${carta.nombre}, ${orientacion}. ${carta.significado}.`,
-        { rate: 0.95, pausaDespues: 200 }
-      );
+      await hablar(`Carta ${numeros[i]}. ${posicion}.`, { rate: 0.96, pausaDespues: 120 });
+      await hablar(`${carta.nombre}, ${orientacion}.`, { rate: 0.96, pausaDespues: 150 });
+      await hablar(carta.significado, { rate: 0.94, pausaDespues: 200 });
     }
 
-    // 6. Solicitar lectura a IA
-    await hablar("Ahora, esto es lo que las cartas me susurran para ti.", { pausaDespues: 400 });
+    // 6. TIEMPO 4: Síntesis cruzada de patrones
+    await hablar("Ahora bien, mira lo que se forma cuando las cartas se cruzan.", { pausaDespues: 400 });
+    await hablar("Tu presente y tu desafío hablan de lo mismo. La raíz y el entorno explican el origen.", { rate: 0.93, pausaDespues: 400 });
+    await hablar("Y la corona hacia el desenlace te muestra hacia dónde se abre el camino.", { rate: 0.93, pausaDespues: 450 });
+
+    // 7. TIEMPO 5: Lectura de IA + consejo accionable
+    await hablar("Esto es lo que las cartas me susurran para ti.", { pausaDespues: 400 });
     await solicitarLecturaIA(tirada, pregunta);
 
-    // 7. Voz: leer la lectura completa de la Brujita
     if (State.lastReadingText) {
-      await hablar(State.lastReadingText, { rate: 0.92, pausaDespues: 200 });
+      await hablar(State.lastReadingText, { rate: 0.92, pausaDespues: 250 });
     }
+
+    // 8. TIEMPO 6: Despedida ritual
+    await hablar("Con esto me despido. Gracias por abrir tu energía conmigo.", { pausaDespues: 200 });
     DOM.isSpeaking = false;
     DOM.btnVoice.textContent = "🔊 Escuchar Lectura (Voz Femenina)";
 

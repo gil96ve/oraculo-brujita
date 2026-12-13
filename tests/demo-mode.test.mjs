@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
-import { extraerTiradaCruzCelta, generarLecturaDemo } from "../tarot-engine.js";
+import { extraerTiradaCruzCelta, generarLecturaDemo, generarLecturaGeneral } from "../tarot-engine.js";
 import { test } from "node:test";
 
 class FakeElement {
@@ -216,6 +216,16 @@ test("generarLecturaDemo genera una lectura de demostracion con resumen y pregun
   assert.match(texto, /¿Qué quieres saber\?/);
   assert.match(texto, /Lectura General/i);
   assert.match(texto, /Desenlace probable/i);
+});
+
+test("generarLecturaGeneral responde la pregunta e incluye cartas clave", () => {
+  const tirada = extraerTiradaCruzCelta();
+  const texto = generarLecturaGeneral(tirada, "¿Volveré con mi ex?");
+  assert.match(texto, /Lectura General/i);
+  assert.match(texto, /¿Volveré con mi ex\?/);
+  assert.ok(texto.includes(tirada[0].nombre));
+  assert.ok(texto.includes(tirada[9].nombre));
+  assert.match(texto, /Consejo:/);
 });
 
 

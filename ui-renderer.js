@@ -142,23 +142,15 @@ export function renderAvatar(container) {
 // ============================================================
 
 export function renderParchment(carta, index, delayMultiplier = 1) {
-  const orientClass = carta.invertida ? "reversed" : "upright";
-  const orientLabel = carta.invertida ? "INVERTIDA" : "AL DERECHO";
-  const orientIcon = carta.invertida ? "⟳" : "✦";
   const cartaImagen = getCardImageSVG(carta.nombre) || "";
+  const etiqueta = `${carta.nombre}${carta.invertida ? " invertida" : ""}`;
 
+  // Solo la carta en la mesa: sin texto escrito. La voz se encarga de narrar.
   return `
-<article class="parchment ${carta.invertida ? "reversed" : ""}" style="--delay: ${index * delayMultiplier};" data-carta="${carta.nombre}">
-  <div class="parchment-position">${carta.posicion}</div>
-  <h3 class="parchment-name">${carta.nombre}</h3>
-  <span class="parchment-orient ${orientClass}">
-    <span aria-hidden="true">${orientIcon}</span>
-    <span>${orientLabel}</span>
-  </span>
+<article class="parchment ${carta.invertida ? "reversed" : ""}" style="--delay: ${index * delayMultiplier};" data-carta="${carta.nombre}" aria-label="${etiqueta}">
   <div class="parchment-card-image">
     ${carta.imagen ? carta.imagen : cartaImagen}
   </div>
-  <p class="parchment-meaning">${escapeHtml(carta.significado)}</p>
 </article>`.trim();
 }
 
@@ -177,14 +169,16 @@ function escapeHtml(text) {
 
 export function renderParchmentGrid(tirada, container) {
   container.innerHTML = tirada.map((c, i) => renderParchment(c, i, 1)).join("");
+}
 
-  // Staggered reveal ya está en CSS via --delay
-  // Pero forzamos repaint para navegadores que no respetan animation-delay en grid
-  requestAnimationFrame(() => {
-    container.querySelectorAll(".parchment").forEach((el, i) => {
-      el.style.animationDelay = `${i * 100}ms`;
-    });
-  });
+/** Añade una sola carta a la mesa (animación de caída individual) */
+export function appendParchment(carta, index, container) {
+  const holder = document.createElement("div");
+  holder.innerHTML = renderParchment(carta, index, 0);
+  const el = holder.firstElementChild;
+  el.style.animationDelay = "0ms";
+  container.appendChild(el);
+  return el;
 }
 
 // ============================================================

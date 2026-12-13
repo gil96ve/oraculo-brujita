@@ -9,6 +9,7 @@ import { Storage } from "./storage.js?v=2";
 import {
   renderAvatar,
   renderParchmentGrid,
+  appendParchment,
   renderWitchReading,
   setInputState,
   showStatus,
@@ -80,17 +81,18 @@ function cacheDOM() {
   DOM.btnNewReading = document.getElementById("btn-new-reading");
   DOM.btnVoice = document.getElementById("btn-voice");
   DOM.cardLaunch = document.getElementById("card-launch-animation");
-  DOM.launchCards = [
-    document.getElementById("launch-card-1"),
-    document.getElementById("launch-card-2"),
-    document.getElementById("launch-card-3"),
-    document.getElementById("launch-card-4"),
-    document.getElementById("launch-card-5"),
-    document.getElementById("launch-card-6"),
-    document.getElementById("launch-card-7"),
-    document.getElementById("launch-card-8"),
-    document.getElementById("launch-card-9"),
-    document.getElementById("launch-card-10")
+  DOM.launchText = document.getElementById("launch-text");
+  DOM.shuffleCards = [
+    document.getElementById("shuffle-1"),
+    document.getElementById("shuffle-2"),
+    document.getElementById("shuffle-3"),
+    document.getElementById("shuffle-4"),
+    document.getElementById("shuffle-5"),
+    document.getElementById("shuffle-6"),
+    document.getElementById("shuffle-7"),
+    document.getElementById("shuffle-8"),
+    document.getElementById("shuffle-9"),
+    document.getElementById("shuffle-10")
   ];
   DOM.synth = window.speechSynthesis;
   DOM.isSpeaking = false;
@@ -312,45 +314,38 @@ function enterCamaraRitual() {
 // ============================================================
 
 function runCardLaunchAnimation() {
-  const viewportW = window.innerWidth;
-  const viewportH = window.innerHeight;
-  const centerX = viewportW / 2;
-  const centerY = viewportH / 2;
-
   DOM.cardLaunch.classList.remove("hidden");
+  DOM.cardLaunch.dataset.fase = "mazo";
+  if (DOM.launchText) DOM.launchText.textContent = "Barajando las cartas...";
 
-  // Posiciones de destino aleatorias alrededor del centro
-  const positions = [];
-  for (let i = 0; i < 10; i++) {
-    const angle = (i / 10) * Math.PI * 2;
-    const r = 120 + i * 40;
-    const tx = centerX + Math.cos(angle) * r - 35;
-    const ty = centerY + Math.sin(angle) * r - 50;
-    positions.push({ tx, ty, rot: (Math.random() * 40 - 20) });
-  }
-
-  DOM.launchCards.forEach((card, i) => {
-    const pos = positions[i];
-    card.style.setProperty("--tx", `${pos.tx}px`);
-    card.style.setProperty("--ty", `${pos.ty}px`);
-    card.style.setProperty("--rot", `${pos.rot}deg`);
-    card.style.opacity = "0";
-    card.style.transform = "translate3d(-100vh, -150vh, 0) rotate(-45deg) scale(0.3)";
-    card.style.transition = "none";
-
-    // Forzar reflow
-    void card.offsetWidth;
-
-    card.style.transition = "all 1.2s cubic-bezier(0.25, 0.46, 0.45, 0.94)";
-    card.style.opacity = "1";
-    card.style.transform = `translate3d(${pos.tx}px, ${pos.ty}px, 0) rotate(${pos.rot}deg) scale(1)`;
+  // Preparar cada carta del mazo: índice, destino de lanzamiento y giro
+  DOM.shuffleCards.forEach((card, i) => {
+    if (!card) return;
+    card.style.setProperty("--i", i);
+    const angulo = (Math.random() * 160 - 80);
+    card.style.setProperty("--fx", `${angulo * 3}px`);
+    card.style.setProperty("--fr", `${angulo}deg`);
   });
 
   return new Promise(resolve => {
+    // Fase 1: mazo junto (0.5 s)
+    setTimeout(() => {
+      DOM.cardLaunch.dataset.fase = "barajando";
+      if (DOM.launchText) DOM.launchText.textContent = "El oráculo mezcla tus cartas...";
+    }, 500);
+
+    // Fase 2: barajado real (1.6 s)
+    setTimeout(() => {
+      DOM.cardLaunch.dataset.fase = "lanzando";
+      if (DOM.launchText) DOM.launchText.textContent = "¡Las cartas vuelan a la mesa!";
+    }, 2100);
+
+    // Fase 3: lanzamiento y fin (2.9 s)
     setTimeout(() => {
       DOM.cardLaunch.classList.add("hidden");
+      DOM.cardLaunch.dataset.fase = "";
       resolve();
-    }, 1400);
+    }, 2900);
   });
 }
 
@@ -520,7 +515,7 @@ async function handleDrawCards() {
     const numeros = ["uno", "dos", "tres", "cuatro", "cinco", "seis", "siete", "ocho", "nueve", "diez"];
     for (let i = 0; i < tirada.length; i++) {
       const carta = tirada[i];
-      renderParchmentGrid(tirada.slice(0, i + 1), DOM.parchmentGrid);
+      appendParchment(carta, i, DOM.parchmentGrid);
       const posicion = carta.posicion.split("—")[0].trim();
       const orientacion = carta.invertida ? "invertida" : "al derecho";
       await hablar(`Carta ${numeros[i]}. ${posicion}.`, { rate: 1.1, pausaDespues: 120 });

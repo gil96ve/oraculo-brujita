@@ -3,98 +3,267 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <meta name="description" content="La Brujita del Oráculo — Lectura Completa de 10 Cartas (Cruz Celta). Desbloquea tu destino." />
-  <meta name="theme-color" content="#0A060C" />
-  <title>La Brujita del Oráculo | Cruz Celta Completa</title>
+  <meta name="description" content="Una pregunta, diez cartas y una lectura en voz alta. Cruz Celta privada por $5 USD. Acceso inmediato, sin suscripciones." />
+  <meta name="theme-color" content="#0A0710" />
+  <title>La Brujita del Oráculo | Cruz Celta de 10 cartas en voz alta</title>
+
+  <meta property="og:type" content="website" />
+  <meta property="og:title" content="No vengo a adivinar. Vengo a decirte lo que ya sabes." />
+  <meta property="og:description" content="Cruz Celta de 10 cartas leída en voz alta para tu pregunta. $5 USD, una sola vez." />
+  <meta property="og:image" content="assets/cartas/18-la-luna.jpg" />
+  <meta name="twitter:card" content="summary_large_image" />
+
+  <link rel="icon" href="assets/sello-oraculo.svg" type="image/svg+xml" />
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;500;600&family=DM+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,300..700;1,9..144,300..600&family=Cinzel:wght@400;500;600&family=DM+Sans:ital,wght@0,400;0,500;0,600;0,700;1,400&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="style.css?v=2" />
+  <link rel="stylesheet" href="landing.css?v=1" />
 </head>
 <body>
-  <main class="ritual-chamber" role="main">
+  <header class="site-header">
+    <a class="brand" href="#inicio" aria-label="La Brujita del Oráculo, volver al inicio">
+      <span class="brand-mark" aria-hidden="true"></span>
+      <span class="brand-text">La Brujita <span>del Oráculo</span></span>
+    </a>
+    <nav class="site-nav" aria-label="Información de la sesión">
+      <a href="#que-recibes">Qué recibes</a>
+      <a href="#como-funciona">Cómo funciona</a>
+      <a href="#precio">Precio</a>
+    </nav>
+    <a class="header-cta" href="#precio">Empezar por $5</a>
+  </header>
 
-    <!-- ===== AVATAR ALTAR ===== -->
-    <div class="avatar-altar" aria-hidden="true"></div>
+  <main class="ritual-chamber landing" role="main" id="inicio">
 
-    <!-- ===== BADGE ===== -->
-    <div class="ritual-badge" aria-hidden="true">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" width="14" height="14" aria-hidden="true"><polygon points="12 2 15 9 22 9 17 14 19 21 12 17 5 21 7 14 2 9 9 9"/></svg>
-      <span>Visto en TikTok Live</span>
-    </div>
+    <!-- ===== ESTADO 1: UMBRAL (Hero + oferta + pago + acceso) ===== -->
+    <section class="offer-veil landing-offer" aria-labelledby="offer-title">
 
-    <!-- ===== ESTADO 1: UMBRAL (Oferta + Unlock) ===== -->
-    <section class="offer-veil" aria-labelledby="offer-title">
-      <header class="offer-header">
-        <h2 id="offer-title" class="offer-title">Sesión Privada <span style="color:var(--color-witch-rose)">Cruz Celta</span> (10 Cartas)</h2>
-        <div class="offer-price">
-          <span class="price-amount" id="price-display">$5 USD</span>
-          <span class="price-note">Entrega inmediata en pantalla</span>
+      <div class="hero">
+        <div class="hero-copy">
+          <div class="avatar-altar" aria-hidden="true"></div>
+
+          <div class="ritual-badge">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" width="13" height="13" aria-hidden="true"><polygon points="12 2 15 9 22 9 17 14 19 21 12 17 5 21 7 14 2 9 9 9"/></svg>
+            <span>Visto en TikTok Live</span>
+          </div>
+
+          <h1 class="hero-title">No vengo a adivinar.<br />Vengo a decirte lo que ya sabes.</h1>
+
+          <p class="hero-sub">Cruz Celta de 10 cartas, leída en voz alta para tu pregunta. Sin citas, sin esperas, sin sermones.</p>
+
+          <div class="hero-actions">
+            <a id="btn-pagar" class="btn-ritual btn-primary" href="#" target="_blank" rel="noopener noreferrer" data-pagar>
+              Hacer mi pregunta — $5
+            </a>
+            <a class="hero-link" href="#como-funciona">Ver cómo funciona</a>
+          </div>
+
+          <ul class="hero-trust" role="list">
+            <li>Pago único</li>
+            <li>Acceso inmediato</li>
+            <li>Solo tú lo ves</li>
+          </ul>
         </div>
-      </header>
 
-      <ul class="offer-benefits" role="list">
-        <li><span class="benefit-sigil" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5"/></svg></span> Diagnóstico exacto de tu situación actual y bloqueos ocultos</li>
-        <li><span class="benefit-sigil" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5"/></svg></span> Qué piensa o siente la otra persona / entorno</li>
-        <li><span class="benefit-sigil" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5"/></svg></span> Desenlace real y consejo accionable paso a paso</li>
-      </ul>
-
-      <div class="payment-actions">
-        <a id="btn-pagar" href="#" target="_blank" rel="noopener noreferrer" class="btn-ritual btn-primary btn-full">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M21 15V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v10"/><path d="M7 10h10M7 14h10"/><path d="M7 18h10"/></svg>
-          Solicitar Acceso / Pagar por Telegram
-        </a>
-      </div>
-    </section>
-
-    <hr class="ritual-divider" aria-hidden="true" />
-
-    <section class="payment-register" aria-labelledby="payment-register-title">
-      <h2 id="payment-register-title" class="unlock-label">Registro de pago</h2>
-      <p class="config-hint">Déjanos tus datos para validar tu pago y enviarte tu código. Solo usamos esta información para tu acceso.</p>
-      <div class="ai-config-grid" style="margin-top:0.75rem;">
-        <div class="ai-field">
-          <label class="ai-label" for="pay-nombre">Nombre</label>
-          <input id="pay-nombre" class="ai-input" type="text" placeholder="Tu nombre" autocomplete="name" />
-        </div>
-        <div class="ai-field">
-          <label class="ai-label" for="pay-contacto">Contacto (WhatsApp/Telegram)</label>
-          <input id="pay-contacto" class="ai-input" type="text" placeholder="@usuario o +57..." />
-        </div>
-        <div class="ai-field">
-          <label class="ai-label" for="pay-referencia">Referencia de pago</label>
-          <input id="pay-referencia" class="ai-input" type="text" placeholder="N° referencia / comprobante" />
+        <div class="hero-visual" aria-hidden="true">
+          <div class="hero-glow"></div>
+          <img class="hero-card hero-card--left" src="assets/cartas/18-la-luna.jpg" alt="" width="220" height="380" />
+          <img class="hero-card hero-card--center" src="assets/cartas/17-la-estrella.jpg" alt="" width="220" height="380" />
+          <img class="hero-card hero-card--right" src="assets/cartas/19-el-sol.jpg" alt="" width="220" height="380" />
         </div>
       </div>
-      <div class="code-vessel" style="margin-top:0.75rem;">
-        <button id="btn-registrar-pago" class="btn-ritual btn-secondary" type="button">Registrar datos</button>
+
+      <div class="strip" aria-hidden="true">
+        <span>10 cartas</span>
+        <span>Cruz Celta</span>
+        <span>Lectura en voz alta</span>
+        <span>3 minutos</span>
+        <span>Pago único</span>
       </div>
-      <p id="pay-status" class="code-status" aria-live="polite"></p>
-    </section>
 
-    <hr class="ritual-divider" aria-hidden="true" />
-
-    <section class="unlock-chamber" aria-labelledby="unlock-title">
-      <label id="unlock-title" for="access-code" class="unlock-label">¿Ya tienes tu código de acceso? Ingrésalo aquí:</label>
-      <div class="code-vessel">
-        <div class="code-input-wrapper">
-          <input
-            type="text"
-            id="access-code"
-            class="code-input"
-            placeholder="Ej: TAROT-VIP"
-            autocomplete="off"
-            spellcheck="false"
-            aria-describedby="code-status"
-          />
+      <section id="que-recibes" class="landing-section" aria-labelledby="recibes-title">
+        <div class="section-head">
+          <span class="section-kicker">Lo que sale en la lectura</span>
+          <h2 id="recibes-title" class="section-title">Tres cosas que te llevas esta noche</h2>
+          <p class="section-lede">No es un horóscopo. Es tu situación, leída en el orden en que ocurre.</p>
         </div>
-        <button id="btn-validar" class="btn-ritual btn-secondary" aria-label="Desbloquear tirada">Desbloquear</button>
+
+        <div class="receives">
+          <article class="receive">
+            <img src="assets/cartas/16-la-torre.jpg" alt="Carta XVI, La Torre" width="150" height="260" loading="lazy" />
+            <h3>El nudo</h3>
+            <p>Qué está pasando de verdad y qué lo está frenando. Sin rodeos y sin culpa.</p>
+          </article>
+          <article class="receive">
+            <img src="assets/cartas/02-la-sacerdotisa.jpg" alt="Carta II, La Sacerdotisa" width="150" height="260" loading="lazy" />
+            <h3>Lo que no se dice</h3>
+            <p>La causa de fondo y la presión de fuera, incluida la de otras personas.</p>
+          </article>
+          <article class="receive">
+            <img src="assets/cartas/21-el-mundo.jpg" alt="Carta XXI, El Mundo" width="150" height="260" loading="lazy" />
+            <h3>Hacia dónde va</h3>
+            <p>La tendencia si sigues igual, y el movimiento concreto para esta semana.</p>
+          </article>
+        </div>
+      </section>
+
+      <section id="como-funciona" class="landing-section" aria-labelledby="como-title">
+        <div class="section-head">
+          <span class="section-kicker">Paso a paso</span>
+          <h2 id="como-title" class="section-title">Cómo funciona</h2>
+          <p class="section-lede">Tres pasos. Sin registro largo ni descargas.</p>
+        </div>
+
+        <ol class="steps">
+          <li class="step">
+            <span class="step-num" aria-hidden="true">01</span>
+            <h3>Escribe tu pregunta</h3>
+            <p>Una sola. La que te quita el sueño. Mientras más concreta, más precisa la lectura.</p>
+          </li>
+          <li class="step">
+            <span class="step-num" aria-hidden="true">02</span>
+            <h3>Paga y recibe tu código</h3>
+            <p>$5 USD por Telegram. Te llega al momento, con las instrucciones de acceso.</p>
+          </li>
+          <li class="step">
+            <span class="step-num" aria-hidden="true">03</span>
+            <h3>Baraja y escucha</h3>
+            <p>Las 10 cartas se revelan en pantalla y la lectura se reproduce en voz alta.</p>
+          </li>
+        </ol>
+      </section>
+
+      <section id="precio" class="landing-section price-block" aria-labelledby="precio-title">
+        <div class="price-copy">
+          <span class="section-kicker">Una sola vez</span>
+          <h2 id="precio-title" class="section-title">Una pregunta. Una sesión. Cinco dólares.</h2>
+          <p class="section-lede">Lo que cuesta un café. Lo que no te está dejando dormir, resuelto en una lectura.</p>
+          <ul class="checklist" role="list">
+            <li>10 cartas de la Cruz Celta, en su posición y su tensión</li>
+            <li>Lectura en voz alta y texto completo para releerlo</li>
+            <li>Consejo concreto para esta semana</li>
+            <li>Sin suscripciones ni cargos repetidos</li>
+          </ul>
+        </div>
+
+        <aside class="price-card" aria-label="Precio de la sesión">
+          <p class="price-kicker">Sesión privada</p>
+          <p id="price-display" class="price-amount">$5 USD</p>
+          <p class="price-note">Una sola consulta. Sin renovación automática.</p>
+          <a class="btn-ritual btn-primary btn-full" href="#" target="_blank" rel="noopener noreferrer" data-pagar>
+            Pagar por Telegram
+          </a>
+          <p class="price-foot">Si ya pagaste, registra tus datos abajo y te enviamos el código.</p>
+        </aside>
+      </section>
+
+      <section id="pago" class="landing-section pay-block" aria-labelledby="pago-title">
+        <div class="section-head">
+          <span class="section-kicker">Acceso</span>
+          <h2 id="pago-title" class="section-title">Dos formas de entrar</h2>
+          <p class="section-lede">Elige la que te resulte más cómoda. Las dos llegan al mismo sitio: tu lectura.</p>
+        </div>
+
+        <div class="pay-grid">
+          <article class="pay-panel pay-panel--primary">
+            <h3>1. Paga por Telegram</h3>
+            <p>Te atiendo en persona, confirmo el pago y te envío tu código de acceso.</p>
+            <a class="btn-ritual btn-primary btn-full" href="#" target="_blank" rel="noopener noreferrer" data-pagar>Pagar por Telegram</a>
+            <p class="pay-meta">$5 USD · transferencia o enlace de pago</p>
+          </article>
+
+          <article class="pay-panel">
+            <h3>2. Registra tus datos</h3>
+            <p>Si ya pagaste, déjalos aquí para validarte y enviarte el código.</p>
+            <form class="pay-form" novalidate>
+              <div class="field">
+                <label for="pay-nombre">Nombre</label>
+                <input id="pay-nombre" type="text" placeholder="Tu nombre" autocomplete="name" />
+              </div>
+              <div class="field">
+                <label for="pay-contacto">Contacto (WhatsApp / Telegram)</label>
+                <input id="pay-contacto" type="text" placeholder="@usuario o +57..." autocomplete="tel" />
+              </div>
+              <div class="field">
+                <label for="pay-referencia">Referencia de pago</label>
+                <input id="pay-referencia" type="text" placeholder="N° de comprobante" />
+              </div>
+              <button id="btn-registrar-pago" class="btn-ritual btn-secondary btn-full" type="button">Registrar datos</button>
+            </form>
+            <p id="pay-status" class="code-status" aria-live="polite"></p>
+          </article>
+        </div>
+      </section>
+
+      <div class="access-band">
+        <hr class="ritual-divider" aria-hidden="true" />
+
+        <section class="unlock-chamber" aria-labelledby="unlock-title">
+          <p class="unlock-kicker">¿Ya tienes tu código?</p>
+          <label id="unlock-title" for="access-code" class="unlock-label">Ingrésalo y entra a tu sesión</label>
+          <div class="code-vessel">
+            <div class="code-input-wrapper">
+              <input
+                type="text"
+                id="access-code"
+                class="code-input"
+                placeholder="EJ: TAROT-VIP"
+                autocomplete="off"
+                spellcheck="false"
+                aria-describedby="code-status"
+              />
+            </div>
+            <button id="btn-validar" class="btn-ritual btn-secondary" aria-label="Desbloquear tirada">Desbloquear</button>
+          </div>
+          <p id="code-status" class="code-status" aria-live="polite"></p>
+        </section>
       </div>
-      <p id="code-status" class="code-status" aria-live="polite"></p>
+
+      <section id="preguntas" class="landing-section faq-block" aria-labelledby="faq-title">
+        <div class="section-head">
+          <span class="section-kicker">Dudas razonables</span>
+          <h2 id="faq-title" class="section-title">Antes de preguntar</h2>
+        </div>
+
+        <details class="faq-item">
+          <summary>¿Quién lee las cartas?</summary>
+          <p>La Brujita, con la Cruz Celta como estructura. La lectura cruza el significado de cada carta con su posición, el palo dominante y tu pregunta literal. La tirada es tuya: no se repite.</p>
+        </details>
+        <details class="faq-item">
+          <summary>¿Puedo preguntar varias cosas?</summary>
+          <p>Una consulta por pago. Si necesitas otra, se abre otra sesión. Así la lectura no se diluye y las cartas hablan de un solo asunto.</p>
+        </details>
+        <details class="faq-item">
+          <summary>¿Cuánto tarda?</summary>
+          <p>Menos de tres minutos. La lectura aparece en pantalla mientras se reproduce en voz alta, y queda el texto para releerlo.</p>
+        </details>
+        <details class="faq-item">
+          <summary>¿Es privado?</summary>
+          <p>Tu pregunta y tu lectura no se publican. Se guardan solo para que la próxima sesión no repita el mismo texto.</p>
+        </details>
+        <details class="faq-item">
+          <summary>¿Es una predicción?</summary>
+          <p>No. Es una lectura simbólica: tendencias, tensiones y opciones. Las decisiones siguen siendo tuyas.</p>
+        </details>
+      </section>
+
+      <footer class="site-footer">
+        <div class="footer-brand">
+          <span class="brand-mark" aria-hidden="true"></span>
+          <p>La Brujita del Oráculo<br /><span>Lecturas privadas desde el live.</span></p>
+        </div>
+        <p class="footer-legal">+18. Contenido de entretenimiento y reflexión. No sustituye asesoría médica, psicológica, legal ni financiera.</p>
+      </footer>
+
     </section>
 
     <!-- ===== ESTADO 2: CÁMARA RITUAL (Pregunta + Config IA) ===== -->
     <section id="ritual-workspace" class="ritual-workspace hidden" aria-labelledby="workspace-title" hidden>
+      <div class="session-brand" aria-hidden="true">
+        <span class="brand-mark"></span>
+        <span>La Brujita del Oráculo</span>
+      </div>
       <header class="workspace-header">
         <h2 id="workspace-title" class="workspace-greeting">Bienvenido, consultante.</h2>
         <p class="workspace-invitation">Formula tu pregunta con claridad. <span class="witch-voice">Las cartas no mienten — solo revelan lo que callas.</span></p>
@@ -195,7 +364,26 @@
 
   </main>
 
+  <div class="mobile-cta" aria-hidden="false">
+    <div class="mobile-cta-price"><span id="mobile-price">$5 USD</span><small>una sola vez</small></div>
+    <a class="btn-ritual btn-primary" href="#" target="_blank" rel="noopener noreferrer" data-pagar>Empezar</a>
+  </div>
+
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "FAQPage",
+    "mainEntity": [
+      {"@type":"Question","name":"¿Quién lee las cartas?","acceptedAnswer":{"@type":"Answer","text":"La Brujita, con la Cruz Celta como estructura. La lectura cruza el significado de cada carta con su posición, el palo dominante y tu pregunta."}},
+      {"@type":"Question","name":"¿Puedo preguntar varias cosas?","acceptedAnswer":{"@type":"Answer","text":"Una consulta por pago. Si necesitas otra, se abre otra sesión."}},
+      {"@type":"Question","name":"¿Cuánto tarda?","acceptedAnswer":{"@type":"Answer","text":"Menos de tres minutos. La lectura aparece en pantalla y se reproduce en voz alta."}},
+      {"@type":"Question","name":"¿Es privado?","acceptedAnswer":{"@type":"Answer","text":"Tu pregunta y tu lectura no se publican. Se guardan solo para no repetir el mismo texto."}},
+      {"@type":"Question","name":"¿Es una predicción?","acceptedAnswer":{"@type":"Answer","text":"No. Es una lectura simbólica: tendencias, tensiones y opciones. Las decisiones siguen siendo tuyas."}}
+    ]
+  }
+  </script>
+
   <!-- Módulos ES6 -->
-  <script type="module" src="app.js?v=2"></script>
+  <script type="module" src="app.js?v=3"></script>
 </body>
 </html>

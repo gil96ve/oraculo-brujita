@@ -3,8 +3,8 @@
  * Estados: UMBRAL → CÁMARA RITUAL → REVELACIÓN
  */
 
-import { extraerTiradaCruzCelta, generarResumenTirada, generarLecturaDemo, generarLecturaGeneral } from "./tarot-engine.js?v=2";
-import { construirPromptLectura, limpiarSalida, evaluarLectura } from "./reading-engine.js?v=2";
+import { extraerTiradaCruzCelta, generarResumenTirada, generarLecturaDemo, generarLecturaGeneral } from "./tarot-engine.js?v=3";
+import { construirPromptLectura, limpiarSalida, evaluarLectura } from "./reading-engine.js?v=3";
 import { createAIClient } from "./ai-client.js?v=2";
 import { Storage } from "./storage.js?v=2";
 import {
@@ -59,6 +59,7 @@ function cacheDOM() {
   DOM.btnPagar = document.getElementById("btn-pagar");
   DOM.ritualDivider = document.querySelector(".ritual-divider");
   DOM.unlockChamber = document.querySelector(".unlock-chamber");
+  DOM.accessBand = document.querySelector(".access-band");
   DOM.codeInput = document.getElementById("access-code");
   DOM.btnValidar = document.getElementById("btn-validar");
   DOM.codeStatus = document.getElementById("code-status");
@@ -148,13 +149,15 @@ function bindEvents() {
   DOM.btnNewReading.addEventListener("click", handleNewReading);
   DOM.btnVoice.addEventListener("click", handleVoiceReading);
 
-  // Botón pagar (Telegram)
-  DOM.btnPagar.addEventListener("click", (e) => {
-    const user = (CONFIG.TELEGRAM_USER || "").trim();
-    if (!user || user === "TUUSUARIO") {
-      e.preventDefault();
-      showToast("Telegram no configurado. Edita CONFIG en app.js", "error");
-    }
+  // Botones de pago (Telegram)
+  document.querySelectorAll("[data-pagar]").forEach((boton) => {
+    boton.addEventListener("click", (e) => {
+      const user = (CONFIG.TELEGRAM_USER || "").trim();
+      if (!user || user === "TUUSUARIO") {
+        e.preventDefault();
+        showToast("Telegram no configurado. Edita CONFIG en app.js", "error");
+      }
+    });
   });
 }
 
@@ -213,8 +216,14 @@ function updateAIClient() {
 
 function updatePriceDisplay() {
   DOM.priceDisplay.textContent = CONFIG.PRECIO_TEXTO;
+  const mobilePrice = document.getElementById("mobile-price");
+  if (mobilePrice) mobilePrice.textContent = CONFIG.PRECIO_TEXTO;
   const user = (CONFIG.TELEGRAM_USER || "").trim().replace(/^@/, "");
-  DOM.btnPagar.href = `https://t.me/${user}?text=${encodeURIComponent(CONFIG.MENSAJE_CONTACTO)}`;
+  const enlace = `https://t.me/${user}?text=${encodeURIComponent(CONFIG.MENSAJE_CONTACTO)}`;
+  document.querySelectorAll("[data-pagar]").forEach((boton) => {
+    boton.href = enlace;
+  });
+  if (DOM.btnPagar) DOM.btnPagar.href = enlace;
 }
 
 // ============================================================
@@ -356,10 +365,12 @@ function enterCamaraRitual() {
   DOM.offerVeil.style.display = "none";
   DOM.ritualDivider.style.display = "none";
   DOM.unlockChamber.style.display = "none";
+  if (DOM.accessBand) DOM.accessBand.style.display = "none";
 
   // Mostrar cámara ritual
   DOM.ritualWorkspace.classList.remove("hidden");
   DOM.ritualWorkspace.hidden = false;
+  window.scrollTo({ top: 0, behavior: "auto" });
 
   // Personalizar saludo
   DOM.workspaceGreeting.textContent = `Bienvenido, ${State.validatedCode}.`;
@@ -592,6 +603,11 @@ async function handleDrawCards() {
     DOM.parchmentGrid.innerHTML = "";
     DOM.revelationChamber.classList.remove("hidden");
     DOM.revelationChamber.hidden = false;
+    DOM.ritualWorkspace.classList.add("hidden");
+    DOM.ritualWorkspace.hidden = true;
+    window.scrollTo({ top: 0, behavior: "auto" });
+    if (DOM.btnDraw) DOM.btnDraw.classList.add("hidden");
+    if (DOM.secureAINotice) DOM.secureAINotice.hidden = true;
 
     // 5. TIEMPO 3: Lanzar y leer en pares (menos repetición, cartas activas elevadas)
     const marcarPar = (indices) => {
@@ -697,6 +713,11 @@ async function handleDrawCards() {
       return;
     }
     showToast(err.message, "error");
+    DOM.ritualWorkspace.classList.remove("hidden");
+    DOM.ritualWorkspace.hidden = false;
+    if (DOM.btnDraw) DOM.btnDraw.classList.remove("hidden");
+    if (DOM.questionVessel) DOM.questionVessel.hidden = false;
+    if (DOM.workspaceHeader) DOM.workspaceHeader.hidden = false;
     DOM.witchReading.innerHTML = `
       <div class="reading-header">
         <svg class="reading-sigil" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="12" cy="12" r="10"/><path d="M12 8v4M12 16h.01"/></svg>
@@ -851,11 +872,17 @@ function handleNewReading() {
   State.phase = "umbral";
   DOM.avatarAltar.hidden = false;
   DOM.ritualBadge.hidden = false;
+  DOM.offerVeil.style.display = "";
   DOM.offerVeil.hidden = false;
+  DOM.ritualDivider.style.display = "";
   DOM.ritualDivider.hidden = false;
+  DOM.unlockChamber.style.display = "";
   DOM.unlockChamber.hidden = false;
-  DOM.workspace.classList.add("hidden");
-  DOM.workspace.hidden = true;
+  if (DOM.accessBand) DOM.accessBand.style.display = "";
+  DOM.ritualWorkspace.classList.add("hidden");
+  DOM.ritualWorkspace.hidden = true;
+  if (DOM.btnDraw) DOM.btnDraw.classList.remove("hidden");
+  if (DOM.secureAINotice) DOM.secureAINotice.hidden = !CONFIG.ACCESS_API_URL;
   window.scrollTo({ top: 0, behavior: "smooth" });
 }
 

@@ -57,7 +57,8 @@ globalThis.sessionStorage = {
 };
 globalThis.window = {
   location: { search: "?demo=1", origin: "http://localhost" },
-  matchMedia: () => ({ matches: false })
+  matchMedia: () => ({ matches: false }),
+  scrollTo() {}
 };
 globalThis.document = {
   body: new FakeElement(),
@@ -74,6 +75,9 @@ globalThis.document = {
   querySelector(selector) {
     if (!selectors.has(selector)) selectors.set(selector, new FakeElement());
     return selectors.get(selector);
+  },
+  querySelectorAll() {
+    return [];
   }
 };
 globalThis.requestAnimationFrame = callback => callback();

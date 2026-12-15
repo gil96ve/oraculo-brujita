@@ -195,3 +195,48 @@ test("expired access returns the user to the code-entry gate", async () => {
   assert.equal(elements.get("ritual-workspace").hidden, true);
   assert.notEqual(selectors.get(".unlock-chamber").style.display, "none");
 });
+
+test("la lectura enviada al modelo incluye dominio, pares y regla de posición interna", async () => {
+  const { State, CONFIG } = window.__BRUJITA__;
+  CONFIG.ACCESS_API_URL = "";
+  State.phase = "camara";
+  State.hasCompletedReading = false;
+  State.validatedCode = "consultante";
+
+  let enviado = null;
+  State.aiClient = {
+    async ask(prompt, system, meta) {
+      enviado = { prompt, system, meta };
+      return [
+        "### Diagnóstico Central",
+        "La Torre y El Sol marcan el centro de esta situación.",
+        "### Lo Oculto y el Entorno",
+        "La Sacerdotisa guarda lo que aún no se dice.",
+        "### Veredicto Final con Consejo Accionable",
+        "LECTURA GENERAL: la tendencia es ordenar antes de decidir."
+      ].join("\n");
+    }
+  };
+
+  elements.get("ritual-workspace").hidden = false;
+  elements.get("user-question").value = "¿Debo dejar mi trabajo para emprender?";
+  const originalSetTimeout = globalThis.setTimeout;
+  globalThis.setTimeout = () => 0;
+
+  try {
+    await elements.get("btn-draw").fire("click");
+  } finally {
+    globalThis.setTimeout = originalSetTimeout;
+  }
+
+  assert.ok(enviado, "el modelo debe recibir un prompt");
+  assert.match(enviado.prompt, /DOMINIO DETECTADO/);
+  assert.match(enviado.prompt, /PARES DE TRABAJO/);
+  assert.match(enviado.prompt, /no la menciones/i);
+  assert.match(enviado.prompt, /LECTURA GENERAL/);
+  assert.equal(enviado.meta.dominio, "trabajo");
+  assert.match(enviado.meta.cartas, /PREGUNTA LITERAL/);
+  // El contexto no debe exponer orientación; en el prompt solo aparece en la regla que la prohíbe.
+  assert.ok(!/invertid/i.test(enviado.meta.cartas));
+  assert.equal((enviado.prompt.match(/invertid/gi) || []).length, 1);
+});

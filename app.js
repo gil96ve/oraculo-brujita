@@ -3,7 +3,8 @@
  * Estados: UMBRAL → CÁMARA RITUAL → REVELACIÓN
  */
 
-import { extraerTiradaCruzCelta, generarResumenTirada, generarLecturaDemo, generarLecturaGeneral, analizarCombinaciones } from "./tarot-engine.js?v=2";
+import { extraerTiradaCruzCelta, generarResumenTirada, generarLecturaDemo, generarLecturaGeneral } from "./tarot-engine.js?v=2";
+import { construirPromptLectura, limpiarSalida, evaluarLectura } from "./reading-engine.js?v=2";
 import { createAIClient } from "./ai-client.js?v=2";
 import { Storage } from "./storage.js?v=2";
 import {
@@ -746,8 +747,7 @@ function returnToAccessGate() {
 
 async function solicitarLecturaIA(tirada, pregunta) {
   const resumen = generarResumenTirada(tirada);
-  const combos = analizarCombinaciones(tirada).join("\n");
-  const userPrompt = `Pregunta del consultante: "${pregunta}"\n\nCartas extraídas:\n${resumen}\n\nClaves de combinación (úsalas, no las ignores):\n${combos}\n\nPide al final una LECTURA GENERAL clara que responda la pregunta del consultante según las cartas: qué tendencia muestran y qué va a pasar si sigue el camino actual.`;
+  const { prompt: userPrompt, contexto, dominio } = construirPromptLectura(tirada, pregunta);
 
   // Mostrar estado "canalizando"
   DOM.witchReading.classList.remove("hidden");
@@ -763,11 +763,18 @@ async function solicitarLecturaIA(tirada, pregunta) {
     } else {
       respuesta = await State.aiClient.ask(userPrompt, null, {
         pregunta,
-        cartas: resumen
+        cartas: contexto,
+        dominio: dominio.id
       });
-      // Garantizar que siempre haya una lectura general que responda la pregunta
-      if (respuesta && !/lectura general/i.test(respuesta)) {
-        respuesta = `${respuesta}\n\n${lecturaGeneral}`;
+      // Red de seguridad: quitar cualquier mención a posición u orientación
+      respuesta = limpiarSalida(respuesta);
+      // Control de calidad: si falta lo esencial, se completa con la lectura local
+      const qa = evaluarLectura(respuesta, { pregunta, tirada });
+      if (!qa.ok) {
+        console.warn("Lectura incompleta; se completa con la local:", qa.graves);
+        respuesta = [respuesta, lecturaGeneral].filter(Boolean).join("\n\n");
+      } else if (qa.avisos.length) {
+        console.warn("Avisos de la lectura:", qa.avisos);
       }
     }
     // Garantía final: nunca dejar sin lectura general

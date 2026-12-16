@@ -509,11 +509,10 @@ async function vozLecturaCompleta(pregunta, tirada, lecturaIA) {
   await hablar(`Preguntas: ${pregunta}`, { rate: 1.05, pausaDespues: 500 });
   await hablar("Voy a lanzar las diez cartas sobre la mesa, una por una, mientras el oráculo habla.", { pausaDespues: 400 });
 
-  // Leer cada carta a medida que aparece (el render ocurre en paralelo)
+  // Leer cada carta a medida que aparece (sin mencionar posición ni orientación)
   for (let i = 0; i < tirada.length; i++) {
     const carta = tirada[i];
-    const orientacion = carta.invertida ? "invertida" : "al derecho";
-    await hablar(`Carta ${i + 1}, ${carta.posicion.split("—")[0].trim()}. ${carta.nombre}, ${orientacion}. ${carta.significado}.`, {
+    await hablar(`${carta.nombre}. ${carta.significado}.`, {
       rate: 0.95,
       pausaDespues: 250
     });
@@ -678,17 +677,18 @@ async function handleDrawCards() {
     DOM.isSpeaking = false;
     DOM.btnVoice.textContent = "🔊 Escuchar Lectura (Voz Femenina)";
 
-    // 8. Guardar en historial
+    // 8. Guardar en historial (sin orientación/posición: son internas)
     Storage.addToHistory({
       code: State.validatedCode,
       question: pregunta,
       reading: State.lastReadingText || "",
-      cards: tirada.map(c => ({ nombre: c.nombre, invertida: c.invertida, posicion: c.posicion }))
+      cards: tirada.map(c => ({ nombre: c.nombre }))
     });
 
     // Resetear cuadro de pregunta y finalizar sesión (una consulta por pago)
     State.hasCompletedReading = true;
     DOM.questionTextarea.value = "";
+    Storage.setLastQuestion(""); // limpiar para que no reaparezca al volver/entrar
     if (DOM.questionVessel) DOM.questionVessel.hidden = false;
     if (DOM.workspaceHeader) DOM.workspaceHeader.hidden = false;
     if (DOM.questionDisplay) {
@@ -854,6 +854,7 @@ function handleNewReading() {
   State.accessToken = null;
   State.hasCompletedReading = false;
   try { Storage.clearAccessToken(); Storage.clearSession(); } catch {}
+  Storage.setLastQuestion(""); // no restaurar la pregunta de una consulta ya consumida
 
   DOM.revelationChamber.classList.add("hidden");
   DOM.revelationChamber.hidden = true;

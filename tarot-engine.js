@@ -3,6 +3,8 @@
  * Testable, portable, determinista (salvo crypto.getRandomValues)
  */
 
+import { clasificarPregunta } from "./reading-engine.js";
+
 // ============================================================
 // DATOS: ARCANOS MAYORES Y MENORES (78 cartas)
 // ============================================================
@@ -144,22 +146,50 @@ const MAZO_COMPLETO = construirMazo(); // 78 cartas
 // UTILIDADES DE ALEATORIEDAD CRIPTOGRÁFICA
 // ============================================================
 
+/**
+ * Entero uniforme en [0, max) usando crypto y rechazo de muestras.
+ * El rechazo evita el sesgo del módulo (2^32 no es múltiplo exacto de max).
+ */
 function aleatorioSeguro(max) {
-  const arr = new Uint32Array(1);
-  crypto.getRandomValues(arr);
-  return arr[0] % max;
-}
-
-function barajarIndices(cantidad, total) {
-  const indices = new Set();
-  while (indices.size < cantidad) {
-    indices.add(aleatorioSeguro(total));
+  if (!Number.isInteger(max) || max <= 0) {
+    throw new RangeError("aleatorioSeguro necesita un entero positivo");
   }
-  return Array.from(indices);
+  const cripto = globalThis.crypto;
+  if (!cripto || typeof cripto.getRandomValues !== "function") {
+    throw new Error("El navegador no ofrece crypto.getRandomValues; no se puede barajar con seguridad.");
+  }
+
+  const rango = 0x100000000;
+  const limite = Math.floor(rango / max) * max;
+  const buffer = new Uint32Array(1);
+  let valor;
+  do {
+    cripto.getRandomValues(buffer);
+    valor = buffer[0];
+  } while (valor >= limite);
+
+  return valor % max;
 }
 
+/** Fisher-Yates parcial: mezcla todo y devuelve las primeras `cantidad` posiciones. */
+function barajarIndices(cantidad, total) {
+  if (cantidad > total) throw new RangeError("No se pueden sacar más cartas que las del mazo");
+  const indices = Array.from({ length: total }, (_, i) => i);
+  for (let i = total - 1; i > 0; i--) {
+    const j = aleatorioSeguro(i + 1);
+    const tmp = indices[i];
+    indices[i] = indices[j];
+    indices[j] = tmp;
+  }
+  return indices.slice(0, cantidad);
+}
+
+/**
+ * Orientación 50/50 real, independiente por carta.
+ * No se usa un porcentaje fijo tipo 35 %: cada carta tiene la misma probabilidad.
+ */
 function orientacionAleatoria() {
-  return aleatorioSeguro(2) === 1; // true = invertida
+  return aleatorioSeguro(2) === 1; // true = invertida (información interna)
 }
 
 // ============================================================
@@ -222,32 +252,37 @@ export function analizarCombinaciones(tirada) {
   const porPos = (n) => tirada.find(c => c.posicion.startsWith(`${n}.`)) || tirada[n - 1];
   const p = (n) => porPos(n);
   const nombre = (c) => c ? c.nombre : "carta";
-  const inv = (c) => c && c.invertida;
   const lineas = [];
 
-  // Combinaciones clave (sin mencionar posiciones al usuario)
+  // Cruces clave. Sin números de posición ni orientación: eso es información interna.
   lineas.push(`${nombre(p(1))} con ${nombre(p(2))} marca el centro del asunto: lo que vives y lo que se le opone.`);
   lineas.push(`${nombre(p(3))} con ${nombre(p(8))} muestra la causa de fondo y la influencia del entorno.`);
   lineas.push(`${nombre(p(4))} se aleja mientras ${nombre(p(6))} señala lo que se acerca.`);
   lineas.push(`${nombre(p(5))} apunta a lo que buscas y ${nombre(p(10))} marca hacia dónde puede ir el desenlace.`);
   lineas.push(`${nombre(p(7))} refleja tu postura y ${nombre(p(9))} deja ver lo que deseas y temes.`);
 
-  // Patrones por palo/tipo
+  // Patrones por palo/tipo (sin contar invertidas: la orientación no se verbaliza).
   const palos = contarPor(tirada, c => c.palo || c.tipo);
   const dominante = [...palos.entries()].sort((a,b)=>b[1]-a[1])[0];
   if (dominante && dominante[1] >= 3) {
-    const mapa = { bastos:"acción/energía/conflicto", copas:"emociones/vínculos", espadas:"mente/decisiones/tensión", oros:"materia/trabajo/estabilidad", mayor:"lecciones de vida y cambios importantes" };
+    const mapa = { bastos:"acción, energía y conflicto", copas:"emociones y vínculos", espadas:"mente, decisiones y tensión", oros:"materia, trabajo y estabilidad", mayor:"lecciones de vida y cambios importantes" };
     lineas.push(`Patrón dominante: ${dominante[0]} (${dominante[1]} cartas) → énfasis en ${mapa[dominante[0]] || "un tema marcado"}.`);
   }
-  const invertidas = tirada.filter(inv).length;
-  if (invertidas >= 5) lineas.push(`Muchas cartas invertidas (${invertidas}/10): hay bloqueos internos o procesos retrasados.`);
-  else if (invertidas <= 2) lineas.push(`Pocas invertidas (${invertidas}/10): la energía fluye con más claridad externa.`);
 
   const mayores = tirada.filter(c => c.tipo === "mayor").length;
   if (mayores >= 4) lineas.push(`Alto número de Arcanos Mayores (${mayores}): tema de vida importante, no algo menor.`);
 
   return lineas;
 }
+
+const CONSEJO_POR_DOMINIO = {
+  amor: "Di en voz alta lo que necesitas y ponle fecha a esa conversación esta semana.",
+  trabajo: "Elige una acción concreta sobre tu trabajo o tu dinero y ejecútala antes del viernes.",
+  decision: "Escribe las dos opciones con su coste real y decide antes de que acabe la semana.",
+  salud: "Fija un hábito de descanso y busca apoyo profesional si el malestar continúa.",
+  espiritual: "Reserva un rato a solas y escribe qué te está pidiendo esta etapa.",
+  general: "Elige una acción pequeña, concreta y verificable, y hazla esta semana."
+};
 
 export function generarLecturaGeneral(tirada, pregunta) {
   const porPos = (n) => tirada.find(c => c.posicion.startsWith(`${n}.`)) || tirada[n - 1];
@@ -263,18 +298,20 @@ export function generarLecturaGeneral(tirada, pregunta) {
   const desenlace = porPos(10);
   const nombreCarta = (c) => c ? c.nombre : "una carta clave";
   const sentido = (c) => c ? c.significado.toLowerCase() : "un cambio importante";
-  const combos = analizarCombinaciones(tirada).slice(0, 4).map(x => `- ${x}`).join("\n");
+  const dominio = clasificarPregunta(pregunta);
+  const consejo = CONSEJO_POR_DOMINIO[dominio.id] || CONSEJO_POR_DOMINIO.general;
+  const combos = analizarCombinaciones(tirada).slice(0, 5).map(x => `- ${x}`).join("\n");
 
   return `### Lectura General
-Sobre tu pregunta ("${pregunta}"), las cartas responden esto.
-${nombreCarta(presente)} muestra lo que estás viviendo ahora: ${sentido(presente)}. ${nombreCarta(desafio)} trae la tensión principal: ${sentido(desafio)}.
-${nombreCarta(raiz)} deja ver lo que hay detrás: ${sentido(raiz)}. ${nombreCarta(entorno)} refleja lo que te rodea: ${sentido(entorno)}.
-Lo que se va cerrando se ve en ${nombreCarta(pasado)}. Lo que se acerca se marca por ${nombreCarta(futuro)}: ${sentido(futuro)}.
-Tu postura se refleja en ${nombreCarta(actitud)}. ${nombreCarta(corona)} señala hacia dónde apunta tu meta. ${nombreCarta(esperanzas)} muestra lo que deseas y temes.
-Desenlace probable (tendencia, no sentencia): ${nombreCarta(desenlace)} indica ${sentido(desenlace)}. Si sigues el camino actual, la respuesta a tu pregunta se orienta hacia ese desenlace.
+Tu pregunta fue: "${pregunta}". La tirada responde desde el centro: ${nombreCarta(presente)} muestra lo que vives y ${nombreCarta(desafio)} lo que lo frena.
+En la base, ${nombreCarta(raiz)} explica el origen, mientras ${nombreCarta(entorno)} añade la presión del entorno.
+Lo que se cierra es ${nombreCarta(pasado)}; lo que entra es ${nombreCarta(futuro)}: ${sentido(futuro)}.
+Tu postura la marca ${nombreCarta(actitud)}. Buscas ${nombreCarta(corona)} y a la vez deseas o temes ${nombreCarta(esperanzas)}.
+Desenlace probable (tendencia, no sentencia): ${nombreCarta(desenlace)} indica ${sentido(desenlace)}.
+Si sigues el camino actual, la respuesta a tu pregunta se orienta hacia ese desenlace.
 Claves de combinación:
 ${combos}
-Consejo: toma hoy una decisión concreta y sosténla durante esta semana.`;
+Consejo: ${consejo}`;
 }
 
 export function generarLecturaDemo(tirada, pregunta) {

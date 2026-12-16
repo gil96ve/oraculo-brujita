@@ -143,11 +143,12 @@ export function renderAvatar(container) {
 
 export function renderParchment(carta, index, delayMultiplier = 1) {
   const cartaImagen = getCardImageSVG(carta.nombre) || "";
-  const etiqueta = `${carta.nombre}${carta.invertida ? " invertida" : ""}`;
+  const etiqueta = carta.nombre;
 
   // Solo la carta en la mesa: sin texto escrito. La voz se encarga de narrar.
+  // La orientación se aplica al significado internamente; no se etiqueta ni se rota.
   return `
-<article class="parchment ${carta.invertida ? "reversed" : ""}" style="--delay: ${index * delayMultiplier};" data-carta="${carta.nombre}" aria-label="${etiqueta}">
+<article class="parchment" style="--delay: ${index * delayMultiplier};" data-carta="${carta.nombre}" aria-label="${etiqueta}">
   <div class="parchment-card-image">
     ${carta.imagen ? carta.imagen : cartaImagen}
   </div>

@@ -9,4 +9,4 @@ id = "dab1d38d91db4cf1b26f1a7b21f8dcb5"
 
 [vars]
 ALLOWED_ORIGIN = "https://gil96ve.github.io"
-OPENROUTER_MODEL = "meta-llama/llama-3.2-3b-instruct:free"
+OPENROUTER_MODEL = "google/gemma-4-31b-it:free"

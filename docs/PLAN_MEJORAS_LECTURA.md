@@ -70,20 +70,20 @@
 ### Fase D — Operación / confianza
 | # | Cambio | Archivo(s) | Criterio de aceptación |
 |---|---|---|---|
-| D1 | Redeploy del Worker con prompt actualizado | `worker/` (wrangler) | Respuesta IA incluye lectura general | Hecho (16/12/2026) |
-| D2 | Verificación manual en navegador real (demo + con IA) | — | Checklist pasado |
+| D1 | Redeploy del Worker con prompt actualizado | `worker/` (wrangler) | Respuesta IA incluye lectura general | Hecho (16/12/2026; modelo `google/gemma-4-31b-it:free`) |
+| D2 | Verificación manual en navegador real (demo + con IA) | — | Checklist pasado | Parcial: demo verificado en Chrome (local y producción); con IA bloqueado por `OPENROUTER_API_KEY` inválida (OpenRouter 401 "User not found") |
 | D3 | Documentar modo demo y lectura general | `README.md`, informe | Docs actualizadas | Hecho (parcial) |
 
 ---
 
 ## 5. Criterios de aceptación global (Definition of Done)
 
-- [ ] En `?demo=1`, la tirada termina con una **lectura general visible** que menciona la pregunta y da tendencia + consejo.
+- [x] En `?demo=1`, la tirada termina con una **lectura general visible** que menciona la pregunta y da tendencia + consejo.
 - [ ] La voz pronuncia una **lectura general** final (no solo síntesis genérica).
-- [ ] Con IA configurada, si el modelo omite el cierre, la app añade la lectura general local.
-- [ ] Las 10 posiciones narradas corresponden a `POSICIONES_CRUZ_CELTA` del proyecto.
-- [ ] `node --test` pasa.
-- [ ] Verificación manual en navegador: cartas visibles, lectura visible, lectura general presente.
+- [ ] Con IA configurada, si el modelo omite el cierre, la app añade la lectura general local. (Pendiente: clave de OpenRouter inválida)
+- [x] Las 10 posiciones narradas corresponden a `POSICIONES_CRUZ_CELTA` del proyecto.
+- [x] `node --test` pasa.
+- [x] Verificación manual en navegador: cartas visibles, lectura visible, lectura general presente. (Demo verificado; con IA pendiente por clave)
 
 ---
 
@@ -92,7 +92,7 @@
 1. ~~**B1+B2+B3** (una sola pasada): alinear voz y `generarLecturaGeneral()` al esquema real del proyecto y a las conexiones Cruz Celta.~~ Hecho.
 2. ~~**B4**: alinear prompts (cliente + worker).~~ Hecho.
 3. ~~**B5** + tests.~~ Hecho.
-4. Verificación manual en navegador real (demo + con IA).
+4. Verificación manual en navegador real (demo + con IA). Demo hecho; con IA pendiente de una `OPENROUTER_API_KEY` válida.
 5. ~~Redeploy del Worker (D1).~~ Hecho el 16/12/2026.
 
 **Resultado esperado:** el usuario siente que la brujita “le respondió su pregunta” con base en las cartas, no que solo leyó significados sueltos.

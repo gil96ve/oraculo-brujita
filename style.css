@@ -964,6 +964,18 @@ body::before {
 
 .reading-content h4:first-child { margin-top: 0; }
 
+.reading-content h4.reading-general-title {
+  margin: var(--space-xl) 0 var(--space-md);
+  padding: var(--space-md) var(--space-lg);
+  font-size: var(--text-lg);
+  color: var(--color-gold-pale);
+  letter-spacing: 0.04em;
+  background: linear-gradient(90deg, rgba(201, 168, 76, 0.16), rgba(201, 168, 76, 0.02));
+  border: 1px solid rgba(201, 168, 76, 0.35);
+  border-left: 3px solid var(--color-gold-old);
+  border-radius: var(--radius-sm);
+}
+
 .reading-content p { margin-bottom: var(--space-md); }
 
 .reading-content strong {

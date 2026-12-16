@@ -16,7 +16,7 @@ import {
   showStatus,
   setButtonLoading,
   showToast
-} from "./ui-renderer.js?v=2";
+} from "./ui-renderer.js?v=3";
 
 // ============================================================
 // CONFIGURACIÓN DE NEGOCIO (editable por configurar.py)

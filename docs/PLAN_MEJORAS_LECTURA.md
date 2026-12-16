@@ -47,7 +47,7 @@
 | A1 | Generar lectura general local siempre (responde la pregunta) | `tarot-engine.js` | `generarLecturaGeneral(tirada,pregunta)` devuelve texto con pregunta + desenlace/tendencia + consejo | Hecho |
 | A2 | Forzar bloque “Lectura general” aunque la IA no lo traiga | `app.js` | `State.lastReadingText` siempre contiene “Lectura General” | Hecho |
 | A3 | Narración hablada con lectura general explícita | `app.js` | La voz dice “lectura general…” y menciona pregunta/presente/desafío/futuro/desenlace | Hecho |
-| A4 | Prompt del Worker pide lectura general final | `worker/src/index.js` | Regla explícita en SYSTEM_PROMPT; **redeploy pendiente** | Hecho en repo |
+| A4 | Prompt del Worker pide lectura general final | `worker/src/index.js` | Regla explícita en SYSTEM_PROMPT; redeploy hecho el 16/12/2026 | Hecho |
 | A5 | Prueba automática de presencia de lectura general | `tests/demo-mode.test.mjs` | Test verifica “Lectura General” y “Desenlace probable” | Hecho |
 
 ### Fase B — Coherencia con Cruz Celta (calidad de interpretación)
@@ -63,14 +63,14 @@
 | # | Cambio | Archivo(s) | Criterio de aceptación |
 |---|---|---|---|
 | C1 | Cartas grandes y sin recuadro (nitidez) | `style.css` | Cartas visibles, sin marco; responsive | Hecho |
-| C2 | Mostrar bloque “Lectura general” destacado al final (sección propia) | `ui-renderer.js`/`style.css` | El usuario identifica el cierre/respuesta |
-| C3 | Mostrar la pregunta del usuario en el bloque de resultado | `app.js`/`ui-renderer.js` | La pregunta aparece junto a la lectura |
+| C2 | Mostrar bloque “Lectura general” destacado al final (sección propia) | `ui-renderer.js`/`style.css` | El usuario identifica el cierre/respuesta | Hecho |
+| C3 | Mostrar la pregunta del usuario en el bloque de resultado | `app.js`/`ui-renderer.js` | La pregunta aparece junto a la lectura | Hecho |
 | C4 | (Opcional) imágenes de mayor resolución para el mazo | `assets/cartas/` | Cartas nítidas a 180-240px |
 
 ### Fase D — Operación / confianza
 | # | Cambio | Archivo(s) | Criterio de aceptación |
 |---|---|---|---|
-| D1 | Redeploy del Worker con prompt actualizado | `worker/` (wrangler) | Respuesta IA incluye lectura general |
+| D1 | Redeploy del Worker con prompt actualizado | `worker/` (wrangler) | Respuesta IA incluye lectura general | Hecho (16/12/2026) |
 | D2 | Verificación manual en navegador real (demo + con IA) | — | Checklist pasado |
 | D3 | Documentar modo demo y lectura general | `README.md`, informe | Docs actualizadas | Hecho (parcial) |
 
@@ -89,10 +89,10 @@
 
 ## 6. Próximo paso recomendado (orden)
 
-1. **B1+B2+B3** (una sola pasada): alinear voz y `generarLecturaGeneral()` al esquema real del proyecto y a las conexiones Cruz Celta.
-2. **B4**: alinear prompts (cliente + worker).
-3. **B5** + tests.
-4. Verificación manual en navegador real.
-5. Redeploy del Worker (D1).
+1. ~~**B1+B2+B3** (una sola pasada): alinear voz y `generarLecturaGeneral()` al esquema real del proyecto y a las conexiones Cruz Celta.~~ Hecho.
+2. ~~**B4**: alinear prompts (cliente + worker).~~ Hecho.
+3. ~~**B5** + tests.~~ Hecho.
+4. Verificación manual en navegador real (demo + con IA).
+5. ~~Redeploy del Worker (D1).~~ Hecho el 16/12/2026.
 
 **Resultado esperado:** el usuario siente que la brujita “le respondió su pregunta” con base en las cartas, no que solo leyó significados sueltos.

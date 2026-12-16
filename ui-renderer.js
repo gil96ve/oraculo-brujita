@@ -236,10 +236,12 @@ export function typewriterStructured(element, htmlContent, options = {}) {
     let node;
     while (node = walker.nextNode()) {
       if (node.textContent.trim()) {
+        const isHeader = /^H[1-4]$/.test(node.parentElement.tagName);
         blocks.push({
           text: node.textContent,
-          isHeader: /^H[1-4]$/.test(node.parentElement.tagName),
-          isListItem: node.parentElement.tagName === "LI"
+          isHeader,
+          isListItem: node.parentElement.tagName === "LI",
+          className: isHeader ? (node.parentElement.className || "") : ""
         });
       }
     }
@@ -269,6 +271,7 @@ export function typewriterStructured(element, htmlContent, options = {}) {
 
       const block = blocks[blockIndex];
       const container = document.createElement(block.isHeader ? "h4" : block.isListItem ? "li" : "p");
+      if (block.className) container.className = block.className;
       container.style.marginBottom = "0.6rem";
       element.appendChild(container);
 
@@ -348,7 +351,9 @@ function simpleMarkdownToHtml(text) {
     // Headers ###
     if (/^###\s+/.test(trimmed)) {
       if (inList) { html += "</ul>"; inList = false; }
-      html += `<h4>${escapeHtml(trimmed.replace(/^###\s+/, ""))}</h4>`;
+      const heading = trimmed.replace(/^###\s+/, "");
+      const headingClass = /^lectura general$/i.test(heading) ? ' class="reading-general-title"' : "";
+      html += `<h4${headingClass}>${escapeHtml(heading)}</h4>`;
       continue;
     }
 

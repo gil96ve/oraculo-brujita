@@ -1018,6 +1018,60 @@ body::before {
   border-top: 1px solid var(--color-border);
 }
 
+/* ---- Feedback de lectura ---- */
+.reading-feedback {
+  flex-basis: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-sm);
+  margin-bottom: var(--space-sm);
+}
+
+.reading-feedback-label {
+  font-family: var(--font-ui);
+  font-size: var(--text-sm);
+  color: var(--color-mirror-silver);
+  letter-spacing: 0.02em;
+}
+
+.reading-feedback-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-sm);
+  justify-content: center;
+}
+
+.btn-feedback {
+  appearance: none;
+  background: transparent;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-full);
+  color: var(--color-gold-pale);
+  cursor: pointer;
+  font-family: var(--font-ui);
+  font-size: var(--text-xs);
+  letter-spacing: 0.04em;
+  padding: 0.45rem 0.9rem;
+  transition: border-color var(--motion-quick), background var(--motion-quick), color var(--motion-quick);
+}
+
+.btn-feedback:hover:not(:disabled) {
+  border-color: var(--color-gold-old);
+  background: rgba(201, 168, 76, 0.08);
+}
+
+.btn-feedback.is-selected {
+  border-color: var(--color-gold-old);
+  background: rgba(201, 168, 76, 0.16);
+  color: var(--color-candle);
+}
+
+.btn-feedback:disabled {
+  cursor: default;
+  opacity: 0.65;
+}
+
 /* ---- Hidden utility ---- */
 .hidden { display: none !important; }
 

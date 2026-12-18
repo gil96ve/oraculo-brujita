@@ -140,10 +140,21 @@ export const Storage = {
       code: entry.code || "",
       question: entry.question || "",
       reading: entry.reading || "",
-      cards: entry.cards || []
+      cards: entry.cards || [],
+      feedback: entry.feedback === "util" || entry.feedback === "no_util" ? entry.feedback : null
     };
     history.unshift(newEntry);
     if (history.length > 20) history.pop();
+    return stringifyJSON(STORAGE_KEYS.READING_HISTORY, history);
+  },
+
+  setLastHistoryFeedback(util) {
+    const history = this.getHistory();
+    if (!history.length) return false;
+    const last = history[0];
+    const feedback = util === true ? "util" : util === false ? "no_util" : null;
+    if (last.feedback === feedback) return true;
+    last.feedback = feedback;
     return stringifyJSON(STORAGE_KEYS.READING_HISTORY, history);
   },
 

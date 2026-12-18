@@ -6,6 +6,7 @@ import { handleRequest } from "../worker/src/index.js";
 function createKV() {
   const values = new Map();
   return {
+    values,
     async get(key) {
       return values.get(key) ?? null;
     },
@@ -153,4 +154,196 @@ test("worker reports malformed JSON as a client error", async () => {
   }), createEnv());
 
   assert.equal(response.status, 400);
+});
+
+async function unlockTestToken(env) {
+  const adminHeaders = {
+    Origin: "https://site.example.test",
+    Authorization: "Bearer admin-secret"
+  };
+  const issued = await handleRequest(new Request("https://api.example.test/admin/codes", {
+    method: "POST",
+    headers: adminHeaders
+  }), env);
+  const { code } = await issued.json();
+  const validated = await handleRequest(new Request("https://api.example.test/validate", {
+    method: "POST",
+    headers: { Origin: "https://site.example.test", "Content-Type": "application/json" },
+    body: JSON.stringify({ code })
+  }), env);
+  const { token } = await validated.json();
+  return token;
+}
+
+function mockUpstream(handler) {
+  const originalFetch = globalThis.fetch;
+  const requests = [];
+  globalThis.fetch = async (url, options) => {
+    const body = JSON.parse(options.body);
+    requests.push({ url, options, body });
+    return handler(body, requests.length);
+  };
+  return { requests, restore: () => { globalThis.fetch = originalFetch; } };
+}
+
+test("worker guarda memoria por consultante y la inyecta en la siguiente lectura", async () => {
+  const env = createEnv();
+  const token = await unlockTestToken(env);
+  const mock = mockUpstream((body, n) => ({
+    ok: true,
+    async json() {
+      return { choices: [{ message: { content: n === 1
+        ? "### Diagnóstico Central\nLa Torre rompe lo viejo.\n\n### Lectura General\nSí te conviene cambiar de trabajo. Consejo: Haz una lista de gastos esta semana."
+        : "### Lectura General\nSegunda lectura con otro ángulo para tu trabajo." } }] };
+    }
+  }));
+  const headers = {
+    Origin: "https://site.example.test",
+    "Content-Type": "application/json",
+    Authorization: `Bearer ${token}`
+  };
+  try {
+    const primera = await handleRequest(new Request("https://api.example.test/reading", {
+      method: "POST",
+      headers,
+      body: JSON.stringify({
+        prompt: "Pregunta: ¿Me conviene cambiar de trabajo?",
+        pregunta: "¿Me conviene cambiar de trabajo?",
+        dominio: "trabajo",
+        cartasNombres: ["La Torre", "El Sol"],
+        horaLocal: "10:30"
+      })
+    }), env);
+    assert.equal(primera.status, 200);
+    assert.match((await primera.json()).reading, /Sí te conviene cambiar de trabajo/);
+
+    const memoriaKey = [...env.ACCESS_CODES.values.keys()].find(k => k.startsWith("memory:"));
+    assert.ok(memoriaKey, "debe guardar la memoria en KV");
+    const memoria = JSON.parse(env.ACCESS_CODES.values.get(memoriaKey));
+    assert.equal(memoria.profile.totalLecturas, 1);
+    assert.equal(memoria.episodes[0].pregunta, "¿Me conviene cambiar de trabajo?");
+    assert.equal(memoria.episodes[0].cartas[0], "La Torre");
+    assert.match(memoria.episodes[0].consejo, /Haz una lista de gastos/);
+
+    const segunda = await handleRequest(new Request("https://api.example.test/reading", {
+      method: "POST",
+      headers,
+      body: JSON.stringify({
+        prompt: "Pregunta: ¿Y si espero un mes más?",
+        pregunta: "¿Y si espero un mes más?",
+        dominio: "trabajo",
+        cartasNombres: ["La Torre", "La Luna"],
+        horaLocal: "10:35"
+      })
+    }), env);
+    assert.equal(segunda.status, 200);
+
+    const segundoPrompt = mock.requests[1].body.messages[1].content;
+    assert.match(segundoPrompt, /VARIABLES DE ESTA SESIÓN/);
+    assert.match(segundoPrompt, /GUÍA DE VOZ Y HUMANIZACIÓN/);
+    assert.match(segundoPrompt, /DATOS DE MEMORIA DEL CONSULTANTE/);
+    assert.match(segundoPrompt, /¿Me conviene cambiar de trabajo\?/);
+    assert.match(segundoPrompt, /La Torre/);
+    assert.match(segundoPrompt, /No repitas el consejo anterior/);
+    assert.match(segundoPrompt, /"consultaNumero": 2/);
+    assert.match(segundoPrompt, /"temaRecurrente": true/);
+    assert.equal(mock.requests[1].body.model, "test/model");
+    assert.equal(mock.requests[1].body.max_tokens, 1600);
+    assert.deepEqual(mock.requests[1].body.reasoning, { enabled: false });
+  } finally {
+    mock.restore();
+  }
+});
+
+test("worker usa modelos de respaldo si el primero falla o devuelve contenido vacío", async () => {
+  const env = createEnv();
+  env.OPENROUTER_MODELS = "modelo-a,modelo-b,modelo-c";
+  const token = await unlockTestToken(env);
+  const mock = mockUpstream((body, n) => {
+    if (n === 1) {
+      return { ok: false, status: 429, async json() { return { error: { message: "rate limit" } }; } };
+    }
+    if (n === 2) {
+      return { ok: true, async json() { return { choices: [{ message: { content: "   " } }] }; } };
+    }
+    return { ok: true, async json() { return { choices: [{ message: { content: "### Lectura General\nLectura desde el respaldo." } }] }; } };
+  });
+  try {
+    const response = await handleRequest(new Request("https://api.example.test/reading", {
+      method: "POST",
+      headers: {
+        Origin: "https://site.example.test",
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${token}`
+      },
+      body: JSON.stringify({ prompt: "Pregunta: prueba", pregunta: "prueba", dominio: "general" })
+    }), env);
+    assert.equal(response.status, 200);
+    assert.equal((await response.json()).reading, "### Lectura General\nLectura desde el respaldo.");
+    assert.deepEqual(mock.requests.map(r => r.body.model), ["modelo-a", "modelo-b", "modelo-c"]);
+  } finally {
+    mock.restore();
+  }
+});
+
+test("worker guarda feedback autenticado y ajusta la siguiente lectura", async () => {
+  const env = createEnv();
+  const token = await unlockTestToken(env);
+  const mock = mockUpstream((body, n) => ({
+    ok: true,
+    async json() {
+      return { choices: [{ message: { content: n === 1
+        ? "### Lectura General\nPrimera lectura sobre tu trabajo. Consejo: Espera una semana."
+        : "### Lectura General\nSegunda lectura con un enfoque distinto." } }] };
+    }
+  }));
+  const headers = {
+    Origin: "https://site.example.test",
+    "Content-Type": "application/json",
+    Authorization: `Bearer ${token}`
+  };
+  try {
+    const primera = await handleRequest(new Request("https://api.example.test/reading", {
+      method: "POST", headers, body: JSON.stringify({ prompt: "Pregunta: prueba", pregunta: "¿Cambio de trabajo?", dominio: "trabajo" })
+    }), env);
+    assert.equal(primera.status, 200);
+
+    const feedbackInvalido = await handleRequest(new Request("https://api.example.test/feedback", {
+      method: "POST",
+      headers,
+      body: JSON.stringify({ util: "sí" })
+    }), env);
+    assert.equal(feedbackInvalido.status, 400);
+
+    const feedback = await handleRequest(new Request("https://api.example.test/feedback", {
+      method: "POST",
+      headers,
+      body: JSON.stringify({ util: false, nota: "Muy genérica" })
+    }), env);
+    assert.equal(feedback.status, 200);
+    assert.deepEqual(await feedback.json(), { ok: true, saved: true });
+
+    const feedbackSinToken = await handleRequest(new Request("https://api.example.test/feedback", {
+      method: "POST",
+      headers: { Origin: "https://site.example.test", "Content-Type": "application/json" },
+      body: JSON.stringify({ util: true })
+    }), env);
+    assert.equal(feedbackSinToken.status, 401);
+
+    const segunda = await handleRequest(new Request("https://api.example.test/reading", {
+      method: "POST", headers, body: JSON.stringify({ prompt: "Pregunta: prueba 2", pregunta: "¿Y ahora?", dominio: "trabajo" })
+    }), env);
+    assert.equal(segunda.status, 200);
+    const prompt = mock.requests[1].body.messages[1].content;
+    assert.match(prompt, /La última lectura no le resultó útil/);
+
+    const memoriaKey = [...env.ACCESS_CODES.values.keys()].find(k => k.startsWith("memory:"));
+    const memoria = JSON.parse(env.ACCESS_CODES.values.get(memoriaKey));
+    assert.equal(memoria.profile.feedback.no_util, 1);
+    assert.equal(memoria.episodes[0].feedback, null);
+    assert.equal(memoria.episodes[1].feedback, "no_util");
+    assert.equal(memoria.episodes[1].feedbackNota, "Muy genérica");
+  } finally {
+    mock.restore();
+  }
 });

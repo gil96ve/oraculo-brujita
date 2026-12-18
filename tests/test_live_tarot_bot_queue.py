@@ -52,7 +52,7 @@ class ConsultaQueueTests(unittest.IsolatedAsyncioTestCase):
         queue.put_nowait((1, 1, "Segunda", "Pregunta", "Chat"))
         processed = []
 
-        async def process_consultation(user, question, label, reproducir_audio=True):
+        async def process_consultation(user, question, label, reproducir_audio=True, regalo=None, clave_usuario=None):
             processed.append(user)
             if user == "Primera":
                 raise RuntimeError("fallo simulado")
@@ -181,7 +181,7 @@ class QueueGiftPairingTests(unittest.IsolatedAsyncioTestCase):
         queue.put_nowait((2, 0, "Luna", "¿Volverá?", "Chat", None, "luna_id"))
         llamadas = []
 
-        async def fake_procesar(usuario, pregunta, etiqueta, reproducir_audio=True, regalo=None):
+        async def fake_procesar(usuario, pregunta, etiqueta, reproducir_audio=True, regalo=None, clave_usuario=None):
             llamadas.append((usuario, pregunta, etiqueta, regalo))
 
         pendientes = {"luna_id": {"usuario": "Luna", "regalo": "Rosa", "ts": time.monotonic()}}

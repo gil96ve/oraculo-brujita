@@ -10,6 +10,8 @@
  *  - Incluye limpieza y control de calidad de la salida del modelo.
  */
 
+import { construirBloquePromptEnriquecido, crearMemoriaVacia } from "./memory-engine.js";
+
 // ============================================================
 // NORMALIZACIÓN DE TEXTO
 // ============================================================
@@ -324,11 +326,11 @@ export function construirContexto(tirada, pregunta, dominio = clasificarPregunta
  * Devuelve el prompt listo para el modelo y las piezas usadas.
  * @returns {{prompt:string, contexto:string, dominio:object}}
  */
-export function construirPromptLectura(tirada, pregunta) {
+export function construirPromptLectura(tirada, pregunta, opciones = {}) {
   const dominio = clasificarPregunta(pregunta);
   const contexto = construirContexto(tirada, pregunta, dominio);
 
-  const prompt = [
+  const promptBase = [
     "ROL",
     "Eres la Brujita del Oráculo: cartomántica con años de práctica, cálida, directa y simbólica. No predices el futuro como certeza: lees tendencias, tensiones y posibilidades para que la persona decida con más claridad.",
     "",
@@ -368,7 +370,24 @@ export function construirPromptLectura(tirada, pregunta) {
     "Extensión total: 320-420 palabras. Responde solo con la lectura."
   ].join("\n");
 
-  return { prompt, contexto, dominio };
+  const memoria = opciones.memoria || crearMemoriaVacia();
+  const bloque = construirBloquePromptEnriquecido({
+    pregunta,
+    dominio: dominio.id,
+    tirada,
+    memoria,
+    horaLocal: opciones.horaLocal || ""
+  });
+  const prompt = `${promptBase}\n\n---\n${bloque.texto}`;
+
+  return {
+    prompt,
+    contexto,
+    dominio,
+    variables: bloque.variables,
+    guiaEstilo: bloque.guia,
+    variantIndex: bloque.variantIndex
+  };
 }
 
 // ============================================================

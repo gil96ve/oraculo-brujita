@@ -27,7 +27,7 @@ def main() -> int:
     with sync_playwright() as p:
         browser = p.chromium.launch(channel="msedge", headless=True)
         page = browser.new_page()
-        page.add_init_script("""() => {
+        page.add_init_script("""
             window.__utterances = [];
             const Orig = window.SpeechSynthesisUtterance;
             if (Orig) {
@@ -44,7 +44,7 @@ def main() -> int:
                     setTimeout(function () { if (u.onend) u.onend(); }, 0);
                 };
             }
-        }""")
+        """)
         page.on("pageerror", lambda e: errores.append(str(e)))
         page.on(
             "response",

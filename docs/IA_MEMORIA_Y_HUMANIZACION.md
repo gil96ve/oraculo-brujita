@@ -28,7 +28,8 @@ Documento vivo. Actualizar este archivo **antes de cada pausa o cambio important
     - `procesar_cola` propaga la clave estable del usuario; tests nuevos en `tests/test_live_tarot_bot_memoria.py`.
     - Se restauró el bloque de configuración/baraja que quedó desordenado durante la edición; `import live_tarot_bot` y `MAZO_COMPLETO` (78 cartas) verificados.
   - 2026-12-17 (validación real): `npx wrangler deploy` aplicado; smoke real con código emitido → dos lecturas (2173 y 1535 chars, distintas) y `POST /feedback`, todo 200. `wrangler tail` confirmó `outcome: ok`. El `ADMIN_TOKEN` se rotó y debe rotarse de nuevo por uno propio antes de uso real (ver `docs/VALIDACION_WORKER_PENDIENTE.md`).
-  - Pendiente: commit con los cambios (sin secretos).
+  - 2026-12-18: GitHub Pages activo en https://gil96ve.github.io/oraculo-brujita/ (rama `gh-pages`, commit `aebe504`). Se sincronizó el frontend con `main` (incluye `memory-engine.js` y feedback UI) sin subir tests, Worker ni secretos. Verificado: `index.html` con `app.js?v=4` y `reading-feedback`, `app.js` con `handleFeedback`, `memory-engine.js` HTTP 200.
+  - Estado: commit en `main` pusheado (`5eaf227`) y web publicada. Sin pendientes.
 
 ## 1. Qué es y qué puede hacer la IA actual
 

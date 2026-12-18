@@ -75,6 +75,14 @@ class MemoriaTikTokTests(unittest.TestCase):
 
         self.assertIn("vuelves a consultar", lectura)
 
+    def test_unir_con_cta_quita_conectivo_colgante_y_separa_frases(self):
+        resultado = live_tarot_bot.unir_con_cta(
+            "La energía se mueve hacia adelante, pero tu mente duda. Aunque"
+        )
+        self.assertTrue(resultado.endswith(live_tarot_bot.CTA_FINAL))
+        self.assertNotIn("Aunque Estas tres cartas", resultado)
+        self.assertIn(". " + live_tarot_bot.CTA_FINAL, resultado)
+
     def test_generar_respuesta_brujita_registra_memoria_en_modo_rapido(self):
         with (
             patch.object(live_tarot_bot, "_modo_actual", "rapida"),

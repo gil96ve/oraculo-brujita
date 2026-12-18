@@ -848,6 +848,24 @@ def lectura_plantilla(usuario: str, tirada: list, pregunta: str = "",
     ])
 
 
+_CONECTIVOS_COLGANTES = re.compile(
+    r"[\s,;:]+(?:Aunque|Pero|Sin embargo|Así que|Entonces|Porque|Ya que|Si bien|"
+    r"A pesar de|Mas|Sin duda|Además|Y|O)\s*[,;:]?\s*$",
+    re.IGNORECASE,
+)
+
+
+def unir_con_cta(interpretacion: str) -> str:
+    """Empalma la interpretación con el CTA sin dejar conectivos sueltos ni frases pegadas."""
+    texto = (interpretacion or "").strip()
+    texto = _CONECTIVOS_COLGANTES.sub("", texto).rstrip(" ,;:")
+    if not texto:
+        return CTA_FINAL
+    if not texto.endswith((".", "!", "?", "…")):
+        texto += "."
+    return f"{texto} {CTA_FINAL}".strip()
+
+
 def generar_respuesta_brujita(usuario: str, pregunta: str, tirada: list,
                               match: tuple[str, str] | None = None,
                               clave_usuario: str | None = None) -> str:
@@ -857,7 +875,7 @@ def generar_respuesta_brujita(usuario: str, pregunta: str, tirada: list,
     memoria = obtener_memoria_usuario(clave)
     if _modo_actual == "rapida":
         interpretacion = lectura_plantilla(usuario, tirada, pregunta, match, memoria)
-        respuesta = f"{interpretacion} {CTA_FINAL}".strip()
+        respuesta = unir_con_cta(interpretacion)
         registrar_memoria_usuario(clave, pregunta, tirada, interpretacion)
         return respuesta
 
@@ -916,7 +934,7 @@ def generar_respuesta_brujita(usuario: str, pregunta: str, tirada: list,
         print(f"[IA] Respuesta en {segundos:.1f}s con {MODELO_OLLAMA}.")
 
     interpretacion = recortar_palabras(interpretacion, MAX_PALABRAS_IA)
-    respuesta = f"{interpretacion} {CTA_FINAL}".strip()
+    respuesta = unir_con_cta(interpretacion)
     registrar_memoria_usuario(clave, pregunta, tirada, interpretacion)
     return respuesta
 

@@ -4,9 +4,10 @@
  */
 
 import { extraerTiradaCruzCelta, generarResumenTirada, generarLecturaDemo, generarLecturaGeneral } from "./tarot-engine.js?v=3";
-import { construirPromptLectura, limpiarSalida, evaluarLectura } from "./reading-engine.js?v=3";
-import { createAIClient } from "./ai-client.js?v=2";
-import { Storage } from "./storage.js?v=2";
+import { construirPromptLectura, limpiarSalida, evaluarLectura } from "./reading-engine.js?v=4";
+import { createAIClient } from "./ai-client.js?v=3";
+import { Storage } from "./storage.js?v=3";
+import { humanizarTexto, evaluarHumanizacion, memoriaDesdeHistorialLocal } from "./memory-engine.js?v=1";
 import {
   renderAvatar,
   renderParchmentGrid,
@@ -41,7 +42,10 @@ const State = {
   currentQuestion: null,
   aiClient: null,
   isDrawing: false,
-  hasCompletedReading: false
+  hasCompletedReading: false,
+  feedbackToken: null,
+  lastReadingFromWorker: false,
+  feedbackSent: false
 };
 
 // ============================================================
@@ -88,6 +92,9 @@ function cacheDOM() {
   DOM.parchmentGrid = document.getElementById("parchment-grid");
   DOM.witchReading = document.getElementById("witch-reading");
   DOM.readingActions = document.getElementById("reading-actions");
+  DOM.readingFeedback = document.getElementById("reading-feedback");
+  DOM.btnFeedbackYes = document.getElementById("btn-feedback-yes");
+  DOM.btnFeedbackNo = document.getElementById("btn-feedback-no");
   DOM.btnCopy = document.getElementById("btn-copy");
   DOM.btnNewReading = document.getElementById("btn-new-reading");
   DOM.btnVoice = document.getElementById("btn-voice");
@@ -148,6 +155,8 @@ function bindEvents() {
   DOM.btnCopy.addEventListener("click", handleCopyReading);
   DOM.btnNewReading.addEventListener("click", handleNewReading);
   DOM.btnVoice.addEventListener("click", handleVoiceReading);
+  DOM.btnFeedbackYes?.addEventListener("click", () => handleFeedback(true));
+  DOM.btnFeedbackNo?.addEventListener("click", () => handleFeedback(false));
 
   // Botones de pago (Telegram)
   document.querySelectorAll("[data-pagar]").forEach((boton) => {
@@ -184,7 +193,7 @@ function handleProviderChange() {
   if (provider === "ollama" && DOM.modelInput.value.includes(":free")) {
     DOM.modelInput.value = "llama3.2:3b";
   } else if (provider === "openrouter" && !DOM.modelInput.value.includes("/")) {
-    DOM.modelInput.value = "meta-llama/llama-3.2-3b-instruct:free";
+    DOM.modelInput.value = "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free";
   }
   saveConfig();
 }
@@ -696,6 +705,7 @@ async function handleDrawCards() {
       DOM.questionDisplay.hidden = false;
     }
     // Consumir sesión: una sola consulta por pago
+    State.feedbackToken = (State.lastReadingFromWorker && (State.accessToken || Storage.getAccessToken())) || null;
     State.validatedCode = null;
     State.accessToken = null;
     try { Storage.clearAccessToken(); Storage.clearSession(); } catch {}
@@ -744,6 +754,8 @@ function returnToAccessGate() {
   State.phase = "umbral";
   State.validatedCode = null;
   State.accessToken = null;
+  State.feedbackToken = null;
+  State.feedbackSent = false;
   State.currentTirada = null;
   State.currentQuestion = null;
   State.lastReadingText = null;
@@ -768,7 +780,20 @@ function returnToAccessGate() {
 
 async function solicitarLecturaIA(tirada, pregunta) {
   const resumen = generarResumenTirada(tirada);
-  const { prompt: userPrompt, contexto, dominio } = construirPromptLectura(tirada, pregunta);
+  const memoriaLocal = memoriaDesdeHistorialLocal(Storage.getHistory());
+  const horaLocal = (() => {
+    try {
+      return new Date().toLocaleTimeString("es", { hour: "2-digit", minute: "2-digit" });
+    } catch {
+      return "";
+    }
+  })();
+  const esWorker = State.aiClient?.provider === "worker";
+  const { prompt: userPrompt, contexto, dominio } = construirPromptLectura(tirada, pregunta, {
+    memoria: esWorker ? null : memoriaLocal,
+    horaLocal
+  });
+  State.lastReadingFromWorker = esWorker;
 
   // Mostrar estado "canalizando"
   DOM.witchReading.classList.remove("hidden");
@@ -785,17 +810,23 @@ async function solicitarLecturaIA(tirada, pregunta) {
       respuesta = await State.aiClient.ask(userPrompt, null, {
         pregunta,
         cartas: contexto,
-        dominio: dominio.id
+        dominio: dominio.id,
+        cartasNombres: tirada.map(carta => carta.nombre).filter(Boolean),
+        horaLocal
       });
-      // Red de seguridad: quitar cualquier mención a posición u orientación
-      respuesta = limpiarSalida(respuesta);
+      // Red de seguridad: quitar cualquier mención a posición u orientación y pulir clichés
+      respuesta = humanizarTexto(limpiarSalida(respuesta), { memoria: memoriaLocal });
       // Control de calidad: si falta lo esencial, se completa con la lectura local
       const qa = evaluarLectura(respuesta, { pregunta, tirada });
       if (!qa.ok) {
         console.warn("Lectura incompleta; se completa con la local:", qa.graves);
-        respuesta = [respuesta, lecturaGeneral].filter(Boolean).join("\n\n");
+        respuesta = humanizarTexto([respuesta, lecturaGeneral].filter(Boolean).join("\n\n"), { memoria: memoriaLocal });
       } else if (qa.avisos.length) {
         console.warn("Avisos de la lectura:", qa.avisos);
+      }
+      const humanizacion = evaluarHumanizacion(respuesta, memoriaLocal);
+      if (!humanizacion.ok) {
+        console.warn("Avisos de humanización:", humanizacion.problemas);
       }
     }
     // Garantía final: nunca dejar sin lectura general
@@ -812,6 +843,7 @@ async function solicitarLecturaIA(tirada, pregunta) {
         DOM.btnCopy.hidden = false;
         DOM.readingActions.classList.remove("hidden");
         DOM.readingActions.hidden = false;
+        mostrarFeedbackLectura();
       }
     });
 
@@ -828,6 +860,51 @@ async function solicitarLecturaIA(tirada, pregunta) {
 // ============================================================
 // ACCIONES POST-LECTURA
 // ============================================================
+
+function mostrarFeedbackLectura() {
+  if (!DOM.readingFeedback) return;
+  State.feedbackSent = false;
+  const esDemo = State.validatedCode === "demo";
+  const mostrar = !esDemo;
+  DOM.readingFeedback.hidden = !mostrar;
+  DOM.readingFeedback.classList.toggle("hidden", !mostrar);
+  if (!mostrar) return;
+  [DOM.btnFeedbackYes, DOM.btnFeedbackNo].forEach(btn => {
+    if (!btn) return;
+    btn.disabled = false;
+    btn.classList.remove("is-selected");
+  });
+}
+
+async function handleFeedback(util) {
+  if (State.feedbackSent) return;
+  const botones = [DOM.btnFeedbackYes, DOM.btnFeedbackNo].filter(Boolean);
+  botones.forEach(btn => { btn.disabled = true; });
+  try {
+    if (State.lastReadingFromWorker && State.feedbackToken && CONFIG.ACCESS_API_URL) {
+      const res = await fetch(`${CONFIG.ACCESS_API_URL.replace(/\/+$/, "")}/feedback`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${State.feedbackToken}`
+        },
+        body: JSON.stringify({ util })
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || "No se pudo guardar tu valoración.");
+      State.feedbackToken = null;
+    } else {
+      Storage.setLastHistoryFeedback(util);
+    }
+    State.feedbackSent = true;
+    (util ? DOM.btnFeedbackYes : DOM.btnFeedbackNo)?.classList.add("is-selected");
+    botones.forEach(btn => { btn.disabled = true; });
+    showToast("Gracias. Lo tendré en cuenta para tu próxima lectura.", "success");
+  } catch (err) {
+    botones.forEach(btn => { btn.disabled = false; });
+    showToast(err.message || "No se pudo guardar tu valoración.", "error");
+  }
+}
 
 async function handleCopyReading() {
   const text = Storage.getLastReading();
@@ -852,6 +929,8 @@ function handleNewReading() {
   State.lastReadingText = null;
   State.validatedCode = null;
   State.accessToken = null;
+  State.feedbackToken = null;
+  State.feedbackSent = false;
   State.hasCompletedReading = false;
   try { Storage.clearAccessToken(); Storage.clearSession(); } catch {}
   Storage.setLastQuestion(""); // no restaurar la pregunta de una consulta ya consumida
@@ -862,6 +941,10 @@ function handleNewReading() {
   DOM.witchReading.hidden = true;
   DOM.readingActions.classList.add("hidden");
   DOM.readingActions.hidden = true;
+  if (DOM.readingFeedback) {
+    DOM.readingFeedback.hidden = true;
+    DOM.readingFeedback.classList.add("hidden");
+  }
   DOM.parchmentGrid.innerHTML = "";
   DOM.questionTextarea.value = "";
   if (DOM.questionVessel) DOM.questionVessel.hidden = false;

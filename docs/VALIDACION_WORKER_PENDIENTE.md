@@ -68,11 +68,19 @@ Remove-Item Env:TAROT_WORKER_URL, Env:TAROT_ACCESS_CODE, Env:TAROT_WORKER_ORIGIN
 
 ## Pendiente de seguridad
 
-- Se dejó un `ADMIN_TOKEN` temporal de prueba en Production. Rotarlo por uno propio antes de usar la web en real:
+- El `ADMIN_TOKEN` temporal de prueba ya fue rotado a un valor aleatorio desconocido (seguridad). Antes de emitir códigos reales, define **tu propio** `ADMIN_TOKEN` (uno que controles y guardes en un gestor de contraseñas):
+
+```powershell
+npx wrangler secret put ADMIN_TOKEN --name oraculo-access-api
+```
+
+Wrangler te pedirá el valor de forma interactiva (no lo escribas en el chat). Si prefieres generar uno aleatorio y guardarlo tú mismo:
 
 ```powershell
 $nuevo = -join ((48..57)+(65..90)+(97..122) | Get-Random -Count 48 | ForEach-Object {[char]$_})
+$nuevo  # cópialo y guárdalo en tu gestor de contraseñas; luego bórralo de la pantalla
 $nuevo | npx wrangler secret put ADMIN_TOKEN --name oraculo-access-api
+Remove-Variable nuevo
 ```
 
 ## Checklist
@@ -81,4 +89,6 @@ $nuevo | npx wrangler secret put ADMIN_TOKEN --name oraculo-access-api
 - [x] Desplegar el código nuevo.
 - [x] Ejecutar smoke real (2 lecturas + feedback).
 - [x] Anotar resultado sin secretos.
-- [x] Preparar commit sin secretos.
+- [x] Preparar commit sin secretos (local: `9d5854b`, sin push).
+- [ ] Definir tu propio `ADMIN_TOKEN` y guardarlo en un lugar seguro.
+- [ ] (Opcional) Push a `origin/main` cuando lo decidas.

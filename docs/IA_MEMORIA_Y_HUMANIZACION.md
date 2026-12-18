@@ -152,5 +152,6 @@ Fecha de búsqueda: 2026-12-16.
 
 ## 6. Próximos pasos
 
-1. Rotar el `ADMIN_TOKEN` temporal por uno propio antes de uso real.
-2. Preparar commit con los cambios (sin secretos).
+1. Definir tu propio `ADMIN_TOKEN` en Cloudflare (el temporal ya se rotó a un valor aleatorio desconocido). Ver comando en `docs/VALIDACION_WORKER_PENDIENTE.md`.
+2. (Opcional) Hacer push del commit local `9d5854b` a `origin/main` cuando lo decidas.
+3. Prueba manual final en la web real: entrar con código, hacer 2 lecturas y dejar feedback.

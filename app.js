@@ -332,6 +332,10 @@ async function handleValidateCode(silent = false) {
     setInputState(DOM.codeInput, "valid");
     showStatus(DOM.codeStatus, "✨ Código verificado. Tu acceso está activo.", "success");
 
+    // La clave se consume al entrar: no quedar escrita ni en el campo ni en la URL.
+    DOM.codeInput.value = "";
+    setInputState(DOM.codeInput, "idle");
+
     if (!silent) showToast("Acceso concedido", "success");
 
     enterCamaraRitual();
@@ -384,9 +388,9 @@ function enterCamaraRitual() {
   // Personalizar saludo
   DOM.workspaceGreeting.textContent = `Bienvenido, ${State.validatedCode}.`;
 
-  // Restaurar pregunta previa si existe
-  const lastQ = Storage.getLastQuestion();
-  if (lastQ) DOM.questionTextarea.value = lastQ;
+  // Cada consulta comienza limpia: no restaurar la pregunta anterior.
+  DOM.questionTextarea.value = "";
+  Storage.setLastQuestion("");
 
   // Focus en textarea
   setTimeout(() => DOM.questionTextarea.focus(), 300);
@@ -452,19 +456,26 @@ function seleccionarVozFemenina() {
   if (vozFemenina) return vozFemenina;
   if (!window.speechSynthesis || typeof window.speechSynthesis.getVoices !== "function") return null;
   const voices = window.speechSynthesis.getVoices() || [];
-  // Prioridad: voces femeninas LATINAS (México, Argentina, Colombia, España)
+  // Prioridad: voces femeninas LATINAS y, entre ellas, las neurales/naturales.
   const latinas = ["monica", "mónica", "lucia", "lucía", "helena", "elvira",
     "maria", "maría", "paulina", "sofia", "sofía", "valeria", "camila",
     "google español", "google es-es", "google es-mx", "microsoft elvira",
     "microsoft helena", "es-mx", "es-ar", "es-co"];
+  const neural = /neural|natural|premium|enhanced|studio|online/i;
+  const femenina = v => !/david|pablo|jorge|alex|male|hombre/i.test(v.name);
   const esVoices = voices.filter(v => v.lang.toLowerCase().startsWith("es"));
-  vozFemenina = esVoices.find(v =>
-    latinas.some(n => v.name.toLowerCase().includes(n) || v.lang.toLowerCase().includes(n))
-  ) || esVoices.find(v =>
-    v.lang.toLowerCase().includes("mx") || v.lang.toLowerCase().includes("ar") ||
-    v.lang.toLowerCase().includes("co")
-  ) || esVoices.find(v => !/david|pablo|jorge|alex|male|hombre/i.test(v.name))
-    || esVoices[0] || null;
+  const esFemeninas = esVoices.filter(femenina);
+  vozFemenina =
+    esFemeninas.find(v => neural.test(v.name) && latinas.some(n => v.name.toLowerCase().includes(n))) ||
+    esFemeninas.find(v => neural.test(v.name)) ||
+    esFemeninas.find(v =>
+      latinas.some(n => v.name.toLowerCase().includes(n) || v.lang.toLowerCase().includes(n))
+    ) ||
+    esFemeninas.find(v =>
+      v.lang.toLowerCase().includes("mx") || v.lang.toLowerCase().includes("ar") ||
+      v.lang.toLowerCase().includes("co")
+    ) ||
+    esFemeninas[0] || esVoices[0] || null;
   return vozFemenina;
 }
 
@@ -480,16 +491,19 @@ function hablar(texto, opciones = {}) {
       resolve();
       return;
     }
-    const limpio = texto.replace(/\*\*/g, "").replace(/###/g, "").replace(/#{1,4}\s+/g, "").trim();
+    const limpio = texto
+      .replace(/\*\*/g, "").replace(/###/g, "").replace(/#{1,4}\s+/g, "")
+      .replace(/\s+/g, " ").trim();
     const utterance = new SpeechSynthesisUtterance(limpio);
-    utterance.lang = "es-ES";
-    utterance.rate = opciones.rate ?? 1.08;
-    utterance.pitch = opciones.pitch ?? 1.2;
-    utterance.volume = 1.0;
     const voz = seleccionarVozFemenina();
+    utterance.lang = voz?.lang || "es-ES";
+    // Ritmo más pausado y tono menos agudo: suena menos robótico.
+    utterance.rate = opciones.rate ?? 0.94;
+    utterance.pitch = opciones.pitch ?? 1.0;
+    utterance.volume = 1.0;
     if (voz) utterance.voice = voz;
 
-    utterance.onend = () => setTimeout(resolve, opciones.pausaDespues ?? 150);
+    utterance.onend = () => setTimeout(resolve, opciones.pausaDespues ?? 220);
     utterance.onerror = () => resolve();
     window.speechSynthesis.speak(utterance);
   });
@@ -515,7 +529,7 @@ async function vozLecturaCompleta(pregunta, tirada, lecturaIA) {
   DOM.btnVoice.textContent = "⏹️ Detener Lectura";
 
   await hablar("Gracias. He escuchado tu pregunta.", { pausaDespues: 200 });
-  await hablar(`Preguntas: ${pregunta}`, { rate: 1.05, pausaDespues: 500 });
+  await hablar(`Preguntas: ${pregunta}`, { rate: 0.98, pausaDespues: 500 });
   await hablar("Voy a lanzar las diez cartas sobre la mesa, una por una, mientras el oráculo habla.", { pausaDespues: 400 });
 
   // Leer cada carta a medida que aparece (sin mencionar posición ni orientación)
@@ -529,7 +543,7 @@ async function vozLecturaCompleta(pregunta, tirada, lecturaIA) {
 
   await hablar("Ahora, esto es lo que las cartas me susurran para ti.", { pausaDespues: 400 });
   if (lecturaIA) {
-    await hablar(lecturaIA, { rate: 1.05, pausaDespues: 200 });
+    await hablar(lecturaIA, { rate: 0.98, pausaDespues: 200 });
   }
 
   DOM.isSpeaking = false;
@@ -598,8 +612,8 @@ async function handleDrawCards() {
     DOM.btnVoice.textContent = "⏹️ Detener Lectura";
     await hablar("Gracias por confiar en mí. Respira hondo, estoy aquí contigo.", { pausaDespues: 350 });
     await hablar("He escuchado tu pregunta. La dejo sobre la mesa tal cual la dijiste.", { pausaDespues: 300 });
-    await hablar(`Preguntas: ${pregunta}`, { rate: 1.05, pausaDespues: 500 });
-    await hablar("Voy a barajar y a lanzar las diez cartas, una por una.", { rate: 1.1, pausaDespues: 450 });
+    await hablar(`Preguntas: ${pregunta}`, { rate: 0.98, pausaDespues: 500 });
+    await hablar("Voy a barajar y a lanzar las diez cartas, una por una.", { rate: 1.0, pausaDespues: 450 });
 
     // 3. TIEMPO 2: Animación de barajado (no bloquea la lectura si falla)
     await Promise.race([
@@ -643,10 +657,10 @@ async function handleDrawCards() {
       };
 
       if (b) {
-        await hablar(`${describe(a)}`, { rate: 1.04, pausaDespues: 180 });
-        await hablar(`${describe(b)}`, { rate: 1.04, pausaDespues: 260 });
+        await hablar(`${describe(a)}`, { rate: 0.98, pausaDespues: 180 });
+        await hablar(`${describe(b)}`, { rate: 0.98, pausaDespues: 260 });
       } else {
-        await hablar(`${describe(a)}`, { rate: 1.04, pausaDespues: 260 });
+        await hablar(`${describe(a)}`, { rate: 0.98, pausaDespues: 260 });
       }
     }
     marcarPar([]); // quitar resaltado al terminar
@@ -665,19 +679,19 @@ async function handleDrawCards() {
     const esperanzas = porPos(9);
     const desenlace = porPos(10);
     const nC = (c) => c ? c.nombre : "una carta clave";
-    await hablar(`${nC(presente)} y ${nC(desafio)} marcan el centro de tu situación.`, { rate: 1.04, pausaDespues: 250 });
-    await hablar(`${nC(raiz)} con ${nC(entorno)} muestran lo que hay detrás y lo que te rodea.`, { rate: 1.04, pausaDespues: 250 });
-    await hablar(`${nC(pasado)} se va cerrando y ${nC(corona)} señala hacia dónde apunta esto.`, { rate: 1.04, pausaDespues: 250 });
+    await hablar(`${nC(presente)} y ${nC(desafio)} marcan el centro de tu situación.`, { rate: 0.98, pausaDespues: 250 });
+    await hablar(`${nC(raiz)} con ${nC(entorno)} muestran lo que hay detrás y lo que te rodea.`, { rate: 0.98, pausaDespues: 250 });
+    await hablar(`${nC(pasado)} se va cerrando y ${nC(corona)} señala hacia dónde apunta esto.`, { rate: 0.98, pausaDespues: 250 });
 
     // 7. TIEMPO 5: Lectura general (siempre) + lectura IA
     await hablar("Ahora te doy la lectura general de tu pregunta.", { pausaDespues: 350 });
-    await hablar(`Sobre lo que preguntaste: ${pregunta}.`, { rate: 1.03, pausaDespues: 250 });
-    await hablar(`${nC(presente)} muestra lo que estás viviendo ahora. ${presente ? presente.significado : ""}`, { rate: 1.02, pausaDespues: 220 });
-    await hablar(`${nC(desafio)} pone la tensión principal. ${desafio ? desafio.significado : ""}`, { rate: 1.02, pausaDespues: 220 });
-    await hablar(`${nC(actitud)} habla de tu postura, y ${nC(esperanzas)} de lo que deseas y temes.`, { rate: 1.02, pausaDespues: 220 });
-    await hablar(`Lo que se acerca lo marca ${nC(futuro)}. ${futuro ? futuro.significado : ""}`, { rate: 1.02, pausaDespues: 250 });
-    await hablar(`El desenlace probable lo marca ${nC(desenlace)}. ${desenlace ? desenlace.significado : ""}`, { rate: 1.02, pausaDespues: 280 });
-    await hablar("Si sigues el camino actual, esta es la tendencia. Consejo: toma una decisión concreta esta semana y sosténla.", { rate: 1.02, pausaDespues: 350 });
+    await hablar(`Sobre lo que preguntaste: ${pregunta}.`, { rate: 0.98, pausaDespues: 250 });
+    await hablar(`${nC(presente)} muestra lo que estás viviendo ahora. ${presente ? presente.significado : ""}`, { rate: 0.98, pausaDespues: 220 });
+    await hablar(`${nC(desafio)} pone la tensión principal. ${desafio ? desafio.significado : ""}`, { rate: 0.98, pausaDespues: 220 });
+    await hablar(`${nC(actitud)} habla de tu postura, y ${nC(esperanzas)} de lo que deseas y temes.`, { rate: 0.98, pausaDespues: 220 });
+    await hablar(`Lo que se acerca lo marca ${nC(futuro)}. ${futuro ? futuro.significado : ""}`, { rate: 0.98, pausaDespues: 250 });
+    await hablar(`El desenlace probable lo marca ${nC(desenlace)}. ${desenlace ? desenlace.significado : ""}`, { rate: 0.98, pausaDespues: 280 });
+    await hablar("Si sigues el camino actual, esta es la tendencia. Consejo: toma una decisión concreta esta semana y sosténla.", { rate: 0.98, pausaDespues: 350 });
 
     await solicitarLecturaIA(tirada, pregunta);
 

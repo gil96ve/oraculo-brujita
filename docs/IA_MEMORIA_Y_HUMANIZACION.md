@@ -30,7 +30,8 @@ Documento vivo. Actualizar este archivo **antes de cada pausa o cambio important
   - 2026-12-17 (validación real): `npx wrangler deploy` aplicado; smoke real con código emitido → dos lecturas (2173 y 1535 chars, distintas) y `POST /feedback`, todo 200. `wrangler tail` confirmó `outcome: ok`. El `ADMIN_TOKEN` se rotó y debe rotarse de nuevo por uno propio antes de uso real (ver `docs/VALIDACION_WORKER_PENDIENTE.md`).
   - 2026-12-18: GitHub Pages activo en https://gil96ve.github.io/oraculo-brujita/ (rama `gh-pages`, commit `aebe504`). Se sincronizó el frontend con `main` (incluye `memory-engine.js` y feedback UI) sin subir tests, Worker ni secretos. Verificado: `index.html` con `app.js?v=4` y `reading-feedback`, `app.js` con `handleFeedback`, `memory-engine.js` HTTP 200.
   - 2026-12-18 (E2E web pública): `tests/e2e_web_publica.py` con código real → desbloqueo, lectura IA real (1501 chars), historial guardado, feedback UI, botón seleccionado y `POST /feedback` con status 200. Sin errores de página.
-  - Estado: commits en `main` pusheados y web publicada. Sin pendientes.
+  - 2026-12-18 (bot TikTok): se verificó `--test --modo rapida` (plantilla) y memoria por usuario (2 episodios, frase "vuelves a consultar"). Ollama tenía los blobs de varios modelos en `C:\Users\Gfive\.ollama\models` pero `ollama list` salía vacío por desajuste de índice `manifests-v2` tras actualizar a 0.40.21; no hizo falta mover carpetas ni descargar. Se re-registró el blob de `llama3.2:1b` con `ollama create oraculo-tarot -f Modelfile` → modelo `oraculo-tarot:latest` (1.3 GB). `.env` apunta ahora a ese modelo. `--check` dice "Todo listo para operar" y `--test --modo ia` respondió en 18.1s con IA real.
+  - Estado: commits en `main` pusheados, web publicada y bot TikTok operativo con IA local. Sin pendientes.
 
 ## 1. Qué es y qué puede hacer la IA actual
 

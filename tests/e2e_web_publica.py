@@ -6,11 +6,15 @@ Neutraliza speechSynthesis para no depender de audio en el navegador headless.
 
 import os
 import sys
+from pathlib import Path
 
 from playwright.sync_api import sync_playwright
 
 URL_BASE = "https://gil96ve.github.io/oraculo-brujita/"
+BOVEDA = Path(r"C:\Users\Gfive\OneDrive\Personal Vault\clave_acceso_tarot.txt")
 CODIGO = os.environ.get("TAROT_ACCESS_CODE", "").strip()
+if not CODIGO and BOVEDA.exists():
+    CODIGO = BOVEDA.read_text(encoding="utf-8").strip()
 
 
 def main() -> int:
@@ -23,6 +27,24 @@ def main() -> int:
     with sync_playwright() as p:
         browser = p.chromium.launch(channel="msedge", headless=True)
         page = browser.new_page()
+        page.add_init_script("""() => {
+            window.__utterances = [];
+            const Orig = window.SpeechSynthesisUtterance;
+            if (Orig) {
+                window.SpeechSynthesisUtterance = function (texto) {
+                    const u = new Orig(texto);
+                    window.__utterances.push({ rate: u.rate, pitch: u.pitch, lang: u.lang });
+                    return u;
+                };
+            }
+            if (window.speechSynthesis) {
+                window.speechSynthesis.cancel = function () {};
+                window.speechSynthesis.getVoices = function () { return []; };
+                window.speechSynthesis.speak = function (u) {
+                    setTimeout(function () { if (u.onend) u.onend(); }, 0);
+                };
+            }
+        }""")
         page.on("pageerror", lambda e: errores.append(str(e)))
         page.on(
             "response",
@@ -42,6 +64,23 @@ def main() -> int:
         page.wait_for_selector("#btn-draw:not([hidden])", timeout=30000)
         desbloqueado = page.is_visible("#btn-draw")
         print("OK desbloqueo con codigo" if desbloqueado else "FAIL desbloqueo con codigo")
+
+        clave_limpia = page.evaluate("() => (document.querySelector('#access-code')?.value || '') === ''")
+        print("OK clave borrada al entrar" if clave_limpia else "FAIL clave borrada al entrar")
+
+        pregunta_limpia = page.evaluate("() => (document.querySelector('#user-question')?.value || '') === ''")
+        print("OK cuadro de pregunta limpio" if pregunta_limpia else "FAIL cuadro de pregunta limpio")
+
+        u = page.evaluate("window.__utterances || []")
+        if u:
+            max_rate = max(float(x["rate"]) for x in u)
+            max_pitch = max(float(x["pitch"]) for x in u)
+            natural = max_rate <= 1.0 and max_pitch <= 1.05
+            print(
+                f"OK voz pausada rate_max={max_rate} pitch_max={max_pitch}"
+                if natural
+                else f"FAIL voz pausada rate_max={max_rate} pitch_max={max_pitch}"
+            )
 
         page.fill("#user-question", "¿Volverá mi ex?")
         page.click("#btn-draw")

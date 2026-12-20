@@ -123,11 +123,12 @@ Al terminar escribe/actualiza `.env` y, si no usas `--sin-web`, parchea `app.js`
 - `?comando=!tarot` cambia el comando que se muestra en reposo; `?estado=ruta.json` apunta a otro archivo de estado.
 - Si el navegador bloquea `fetch()` con `file://`, sirve la carpeta con `python -m http.server 8000` y usa `http://localhost:8000/overlay_live.html` como URL en OBS.
 - **Cómo hacerlo visible en TikTok LIVE Studio (PC):**
-  1. En la carpeta del proyecto ejecuta `python -m http.server 8000` y deja esa ventana abierta.
-  2. En OBS: Configuración → Video → 1080×1920 (vertical); Fuentes → `+` → **Navegador**; URL `http://localhost:8000/overlay_live.html`; ancho 1080, alto 1920; fondo transparente. Añade también **Captura de audio del escritorio** para que el directo reciba la voz del bot.
+  1. En la carpeta del proyecto ejecuta `.\iniciar_live.ps1` (o haz doble clic en `iniciar_live.bat`). El script levanta en segundo plano y oculto el servidor local del overlay en `http://127.0.0.1:8000/overlay_live.html` (o reutiliza el que ya esté sirviendo), abre OBS con `--startvirtualcam` si no estaba abierto (si ya lo estaba, solo avisa y no lo cierra) y lanza el bot en otra ventana. No modifica `.env`, secretos ni la configuración de OBS/TikTok.
+  2. En OBS: Configuración → Video → 1080×1920 (vertical); Fuentes → `+` → **Navegador**; URL `http://localhost:8000/overlay_live.html`; ancho 1080, alto 1920; fondo transparente. En OBS no hace falta capturar audio: la voz del bot sale por el altavoz predeterminado de Windows y TikTok LIVE Studio la captura directamente.
   3. Comprueba en OBS que se ve la pantalla de reposo («El oráculo ya está aquí»). Luego pulsa **Iniciar cámara virtual**.
-  4. En TikTok LIVE Studio: añade una fuente **Cámara** → elige **OBS Virtual Camera**. Si tu versión tiene fuente **Navegador**, puedes usar directamente `http://localhost:8000/overlay_live.html` (1080×1920) sin OBS.
-  5. Inicia el directo en TikTok LIVE Studio y después ejecuta `python -u live_tarot_bot.py`. El bot no inyecta video en TikTok por sí solo: necesita que este overlay esté capturado como fuente en el software del directo.
+  4. En TikTok LIVE Studio: añade una fuente **Cámara** → elige **OBS Virtual Camera**. En **Mezcladora de sonidos**, añade una fuente **Altavoz** apuntando al dispositivo de salida predeterminado de Windows (donde suenan los MP3 del bot), sin silenciar; silencia los micrófonos si no los usas. Si tu versión tiene fuente **Navegador**, puedes usar directamente `http://localhost:8000/overlay_live.html` (1080×1920) sin OBS.
+  5. Inicia el directo en TikTok LIVE Studio. El bot arranca en otra ventana; si el directo aún no está activo, avisa y espera. El bot no inyecta video en TikTok por sí solo: necesita que este overlay esté capturado como fuente en el software del directo.
+  - Opciones de `iniciar_live.ps1`: `-SinBot` (solo prepara servidor + OBS), `-Detener` (detiene únicamente el servidor local lanzado por el script; no toca OBS ni procesos ajenos) y `-Comprobar` (muestra el estado sin lanzar nada). El servidor oculto también se puede levantar a mano con `python -m http.server 8000 --bind 127.0.0.1`.
 
 ### Clips para publicar (highlights)
 
@@ -193,6 +194,8 @@ El bot lo genera solo al terminar cada lectura o al recibir un regalo. `clips_su
 
 ```
 ├── live_tarot_bot.py      # Bot principal
+├── iniciar_live.ps1       # Prepara servidor del overlay + OBS + bot para TikTok Live
+├── iniciar_live.bat       # Atajo de doble clic para iniciar_live.ps1
 ├── configurar.py          # Asistente de configuración (stdlib)
 ├── .env                   # Tu config (no commitear)
 ├── .env.example           # Plantilla

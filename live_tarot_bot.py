@@ -574,6 +574,7 @@ def limpiar_texto_ia(texto: str) -> str:
     texto = _INVISIBLES_RE.sub(" ", texto or "")
     texto = _EMOJIS_RE.sub("", texto)
     texto = texto.replace("*", "").replace("`", "").replace("#", "")
+    texto = re.sub(r"\.{2,}", ".", texto)
     texto = re.sub(r"\s+", " ", texto).strip()
     texto = texto.strip('"').strip("'").strip()
     # Quitar saludos/prefijos que modelos pequeños suelen anteponer
@@ -588,10 +589,24 @@ def recortar_palabras(texto: str, limite: int) -> str:
     if limite <= 0 or len(palabras) <= limite:
         return texto
     corte = " ".join(palabras[:limite])
-    ultimo = max(corte.rfind(". "), corte.rfind("? "), corte.rfind("! "))
+    if corte.rstrip().endswith((".", "?", "!")):
+        return corte.rstrip()
+    ultimo = max(corte.rfind(". "), corte.rfind("? "), corte.rfind("! "), corte.rfind("; "))
     if ultimo > len(corte) // 3:
-        return corte[: ultimo + 1].strip()
-    return corte.rstrip(" ,;:-") + "."
+        fin = corte[: ultimo + 1].strip()
+        if fin.endswith(";"):
+            fin = fin[:-1].rstrip() + "."
+        return fin
+    # Evitar terminar en conector o artículo suelto ("... algo que.")
+    conectores = {
+        "que", "de", "y", "o", "para", "con", "por", "en", "un", "una", "el", "la",
+        "los", "las", "lo", "su", "sus", "se", "me", "te", "nos", "al", "del",
+        "como", "cuando", "si", "a",
+    }
+    recorte = palabras[:limite]
+    while len(recorte) > 5 and recorte[-1].strip(" ,;:.").lower() in conectores:
+        recorte.pop()
+    return " ".join(recorte).rstrip(" ,;:-") + "."
 
 
 # Patrones de inyección de prompt (para sanitizar entrada de usuario en prompts)
@@ -1011,10 +1026,12 @@ def generar_interpretacion_carta(carta: dict, pregunta: str, usuario: str, indic
         f"Carta ({rol_carta}): {carta['nombre']}. Significado base (interno): {carta['significado']}\n"
         "Reglas:\n"
         "- Responde la pregunta usando esta carta; no des definición genérica.\n"
-        "- 1-2 frases cortas (máx 35 palabras total). Español neutro. Primera persona.\n"
+        "- 1-2 frases cortas (máx 35 palabras total). Español neutro. Primera persona como tarotista (yo percibo/siento), pero la vida es del consultante: di 'tu situación', nunca 'mi situación'.\n"
         "- Lenguaje condicional: podría, tiende a, sugiere, se abre.\n"
+        "- Si nombras la carta, usa el artículo correcto; nunca cambies el nombre de la carta dada.\n"
         "- Prohibido: saludo, nombre del consultante, posición, 'invertida/al derecho', emojis, comillas, hashtags, consejos médicos/legales/financieros.\n"
         "- Termina siempre la última frase con punto; no dejes palabras ni frases cortadas.\n"
+        "- No empieces con 'En este momento' ni con 'Tu situación sugiere'; varía el inicio de cada carta.\n"
         "Interpretación:"
     )
 
@@ -1088,11 +1105,13 @@ def _generar_sintesis_final(tirada: list, pregunta: str, usuario: str, interpret
     if _modo_actual == "rapida":
         return "La decisión es tuya: usa esta claridad para actuar con calma."
 
-    cartas = ", ".join(c.get("nombre", "carta") for c in tirada)
+    cartas = "; ".join(
+        f"{c.get('nombre', 'carta')} ({c.get('significado', '')})" for c in tirada
+    )
     prompt = (
         "Eres tarotista en directo de TikTok. Responde SOLO con la síntesis, sin saludo.\n"
         f"Pregunta: {pregunta}\n"
-        f"Cartas salidas: {cartas}\n"
+        f"Cartas salidas (uso interno, no las nombres): {cartas}\n"
         "Reglas:\n"
         "- 1 frase (máx 25 palabras) que responda la pregunta con tendencia general.\n"
         "- Lenguaje condicional: podría, tiende a, si nada cambia.\n"
@@ -1111,7 +1130,7 @@ def _generar_sintesis_final(tirada: list, pregunta: str, usuario: str, interpret
                 "keep_alive": "30m",
                 "options": {
                     "temperature": 0.6,
-                    "num_predict": 40,
+                    "num_predict": 90,
                     "num_ctx": 768,
                     "top_k": 40,
                     "top_p": 0.9,
@@ -1227,7 +1246,15 @@ async def procesar_consulta(usuario: str, pregunta: str, etiqueta: str, reproduc
 
     ronda = escribir_estado("barajando", usuario, pregunta, tirada, match=match)
 
-    # Frase de relleno mientras la IA procesa la primera carta
+    # Frase de relleno mientras la IA procesa la primera carta.
+    # La primera carta se genera en paralelo al audio de relleno.
+    async def _generar_carta_async(idx: int) -> str:
+        return await asyncio.to_thread(
+            generar_interpretacion_carta, tirada[idx], pregunta, usuario, idx, len(tirada)
+        )
+
+    tarea_carta = asyncio.create_task(_generar_carta_async(0)) if tirada else None
+
     # FIX: Esperar a que termine el filler ANTES de empezar el loop (evita race condition audio)
     if reproducir_audio:
         frase_relleno = FRASE_RELLENO.replace("{usuario}", usuario)
@@ -1241,6 +1268,7 @@ async def procesar_consulta(usuario: str, pregunta: str, etiqueta: str, reproduc
     # --- FLUJO CARTA POR CARTA ---
     interpretaciones_audio = []  # solo para audio (sin CTA)
     interpretaciones_visual = []  # para overlay final (con CTA si corresponde)
+    tarea_sintesis = None
 
     for i, carta in enumerate(tirada):
         # 1. Revelar ESTA carta en el overlay (progresivo)
@@ -1251,12 +1279,25 @@ async def procesar_consulta(usuario: str, pregunta: str, etiqueta: str, reproduc
         if reproducir_audio:
             await asyncio.sleep(PAUSA_VISUAL_CARTA_SEG)
 
-        # 3. Generar interpretación de ESTA carta (conectada a la pregunta)
-        interpretacion = await asyncio.to_thread(
-            lambda idx=i: generar_interpretacion_carta(tirada[idx], pregunta, usuario, idx, len(tirada))
-        )
+        # 3. Obtener la interpretación de ESTA carta (ya se pre-generó si había otra en curso)
+        interpretacion = await tarea_carta if tarea_carta else await _generar_carta_async(i)
         interpretaciones_audio.append(interpretacion)
         interpretaciones_visual.append(interpretacion)
+        print(f"[CARTA {i+1}] {carta['nombre']}: {interpretacion}")
+
+        # 3b. Mientras se narra esta carta, adelantar la siguiente o la síntesis final.
+        if i + 1 < len(tirada):
+            tarea_carta = asyncio.create_task(_generar_carta_async(i + 1))
+        else:
+            tarea_sintesis = asyncio.create_task(
+                asyncio.to_thread(
+                    _generar_sintesis_final,
+                    tirada,
+                    pregunta,
+                    usuario,
+                    list(interpretaciones_audio),
+                )
+            )
 
         # 4. Hablar la interpretación (solo audio, sin CTA) - FIX: try/except TTS
         if reproducir_audio:
@@ -1265,10 +1306,11 @@ async def procesar_consulta(usuario: str, pregunta: str, etiqueta: str, reproduc
             except Exception as exc:
                 print(f"[ERROR TTS carta {i+1}]: {exc}")
 
-        print(f"[CARTA {i+1}] {carta['nombre']}: {interpretacion}")
-
     # 5. Síntesis final breve (1-2 frases, sin CTA en audio)
-    sintesis = _generar_sintesis_final(tirada, pregunta, usuario, interpretaciones_audio)
+    if tarea_sintesis:
+        sintesis = await tarea_sintesis
+    else:
+        sintesis = _generar_sintesis_final(tirada, pregunta, usuario, interpretaciones_audio)
     interpretaciones_audio.append(sintesis)
     interpretaciones_visual.append(sintesis)
 

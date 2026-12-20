@@ -4,6 +4,7 @@ node_modules/
 __pycache__/
 *.pyc
 temp_voz_live.mp3
+temp_voz_relleno.mp3
 overlay_live.txt
 overlay_state.json
 overlay_state.json.tmp

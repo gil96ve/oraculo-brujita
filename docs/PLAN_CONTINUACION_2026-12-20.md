@@ -81,3 +81,12 @@ Regla: una tarea mecánica (formateo, renombres) va a `tareas-mecanicas`; una ta
 - Verificar con una lectura real (demo + Worker).
 
 Antes de tocar código: commit de checkpoint de los cambios P0 actuales (sin secretos).
+
+## 7. Avance verificado (2026-12-20)
+
+- **Fase 1 (Worker → síntesis breve):** completada y desplegada. Evaluador rechaza formato heredado, posición/orientación, determinismo y textos >140 palabras; fallback local breve.
+- **Web pública:** rama `gh-pages` sincronizada; GitHub Pages sirve `app.js?v=5` y `reading-engine.js?v=6` con `evaluarSintesis`.
+- **Worker:** modelo primario `z-ai/glm-5.3:free` con fallbacks `google/gemma-4-31b-it:free` y `nvidia/nemotron-3.5-lightning:free` (el Nemotron Ultra free daba error 400). Versión `5b23e2df-...`.
+- **E2E real:** `tests/e2e_web_publica.py` pasa con lectura del Worker 200 y feedback 200; detecta fallos reales de `/reading`.
+- **Bot con audio real:** validado con Edge TTS + ffplay. Pipeline: carta 0 se genera durante el filler; cada carta siguiente y la síntesis se pre-generan mientras se narra la anterior. CTA solo en overlay visual. Se corrigieron cortes por `num_predict` bajo, puntuación doble, conectores colgantes y agencia explícita en síntesis.
+- **Pendiente siguiente:** revisar latencia restante del bot en vivo, probar conexión real a TikTok Live, analítica/UX/README (P1).

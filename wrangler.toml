@@ -9,4 +9,5 @@ id = "dab1d38d91db4cf1b26f1a7b21f8dcb5"
 
 [vars]
 ALLOWED_ORIGIN = "https://gil96ve.github.io"
-OPENROUTER_MODEL = "nvidia/nemotron-3-ultra-550b-a55b:free"
+OPENROUTER_MODEL = "z-ai/glm-5.3:free"
+OPENROUTER_MODELS = "z-ai/glm-5.3:free,google/gemma-4-31b-it:free,nvidia/nemotron-3.5-lightning:free"

@@ -14,7 +14,7 @@ URL_BASE = "https://gil96ve.github.io/oraculo-brujita/"
 BOVEDA = Path(r"C:\Users\Gfive\OneDrive\Personal Vault\clave_acceso_tarot.txt")
 CODIGO = os.environ.get("TAROT_ACCESS_CODE", "").strip()
 if not CODIGO and BOVEDA.exists():
-    CODIGO = BOVEDA.read_text(encoding="utf-8").strip()
+    CODIGO = BOVEDA.read_text(encoding="utf-8-sig").strip()
 
 
 def main() -> int:
@@ -24,6 +24,14 @@ def main() -> int:
 
     errores = []
     feedback_respuestas = []
+    lectura_respuestas = []
+
+    def on_response(r):
+        if r.url.endswith("/feedback"):
+            feedback_respuestas.append(r.status)
+        elif r.url.endswith("/reading"):
+            lectura_respuestas.append(r.status)
+
     with sync_playwright() as p:
         browser = p.chromium.launch(channel="msedge", headless=True)
         page = browser.new_page()
@@ -46,12 +54,9 @@ def main() -> int:
             }
         """)
         page.on("pageerror", lambda e: errores.append(str(e)))
-        page.on(
-            "response",
-            lambda r: feedback_respuestas.append(r.status) if "/feedback" in r.url else None,
-        )
+        page.on("response", on_response)
 
-        page.goto(f"{URL_BASE}?code={CODIGO}", wait_until="networkidle")
+        page.goto(f"{URL_BASE}?code={CODIGO}", wait_until="domcontentloaded", timeout=60000)
         page.evaluate("""() => {
             window.speechSynthesis.cancel = function () {};
             window.speechSynthesis.getVoices = function () { return []; };
@@ -92,6 +97,10 @@ def main() -> int:
         lectura = page.evaluate(
             "() => (document.querySelector('#witch-reading')?.innerText || '')"
         )
+        if 200 in lectura_respuestas:
+            print(f"OK lectura generada por Worker (status={lectura_respuestas})")
+        else:
+            errores.append(f"lectura Worker fallida: {lectura_respuestas}")
         print(f"OK lectura IA chars={len(lectura)}")
         if errores:
             print(f"DEBUG pageerrors={errores[:3]}")

@@ -1014,6 +1014,7 @@ def generar_interpretacion_carta(carta: dict, pregunta: str, usuario: str, indic
         "- 1-2 frases cortas (máx 35 palabras total). Español neutro. Primera persona.\n"
         "- Lenguaje condicional: podría, tiende a, sugiere, se abre.\n"
         "- Prohibido: saludo, nombre del consultante, posición, 'invertida/al derecho', emojis, comillas, hashtags, consejos médicos/legales/financieros.\n"
+        "- Termina siempre la última frase con punto; no dejes palabras ni frases cortadas.\n"
         "Interpretación:"
     )
 
@@ -1029,7 +1030,7 @@ def generar_interpretacion_carta(carta: dict, pregunta: str, usuario: str, indic
                 "keep_alive": "30m",
                 "options": {
                     "temperature": 0.65,
-                    "num_predict": 60,
+                    "num_predict": 110,
                     "num_ctx": 768,
                     "top_k": 40,
                     "top_p": 0.9,
@@ -1054,7 +1055,10 @@ def generar_interpretacion_carta(carta: dict, pregunta: str, usuario: str, indic
         _fallos_ia = 0
         print(f"[IA carta {indice+1}] Respuesta en {segundos:.1f}s.")
 
-    return recortar_palabras(interpretacion, 50)
+    interpretacion = recortar_palabras(interpretacion, 50)
+    if interpretacion and interpretacion[-1] not in ".!?":
+        interpretacion += "."
+    return interpretacion
 
 
 def _interpretacion_carta_plantilla(carta: dict, pregunta: str, usuario: str, indice: int) -> str:
@@ -1122,7 +1126,13 @@ def _generar_sintesis_final(tirada: list, pregunta: str, usuario: str, interpret
     except Exception:
         sintesis = "La tendencia general apunta a que tú tienes la última palabra: decide con calma."
 
-    return recortar_palabras(sintesis, 35)
+    sintesis = recortar_palabras(sintesis, 35)
+    if not re.search(
+        r"(?i)(la decisi[oó]n es tuya|t[uú] decides|observa y decide|tienes la [uú]ltima palabra|depende de ti|est[aá] en tus manos)",
+        sintesis,
+    ):
+        sintesis = sintesis.rstrip(" .") + ". La decisión es tuya."
+    return sintesis
 
 
 def calentar_modelo() -> None:
@@ -1273,7 +1283,7 @@ async def procesar_consulta(usuario: str, pregunta: str, etiqueta: str, reproduc
     interpretacion_completa = " ".join(interpretaciones_visual)
     respuesta_visual = unir_con_cta(interpretacion_completa)
 
-    print(f"[AVATAR DICE COMPLETO]: {respuesta_visual}\n{'='*50}")
+    print(f"[OVERLAY FINAL - VISUAL]: {respuesta_visual}\n{'='*50}")
     escribir_estado("fin", usuario, pregunta, tirada, respuesta_visual, ronda, match)
 
     # Brief para clip (sin CTA)

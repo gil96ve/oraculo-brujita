@@ -4,7 +4,7 @@
  */
 
 import { extraerTiradaCruzCelta, generarResumenTirada, generarLecturaDemo, generarLecturaGeneral } from "./tarot-engine.js?v=3";
-import { construirPromptLectura, limpiarSalida, evaluarLectura } from "./reading-engine.js?v=4";
+import { construirPromptLectura, limpiarSalida, evaluarLectura, clasificarDominioLectura, construirFraseCarta } from "./reading-engine.js?v=5";
 import { createAIClient } from "./ai-client.js?v=3";
 import { Storage } from "./storage.js?v=3";
 import { humanizarTexto, evaluarHumanizacion, memoriaDesdeHistorialLocal } from "./memory-engine.js?v=1";
@@ -27,7 +27,8 @@ const CONFIG = {
   TELEGRAM_USER: "",
   PRECIO_TEXTO: "$5 USD",
   MENSAJE_CONTACTO: "Hola vengo de TikTok Live, quiero mi codigo para la lectura de 10 cartas",
-  ACCESS_API_URL: "https://oraculo-access-api.gil99ve.workers.dev"
+  ACCESS_API_URL: "https://oraculo-access-api.gil99ve.workers.dev",
+  AUTO_RETURN_SEG: 45  // segundos antes de volver al inicio (configurable por configurar.py)
 };
 
 // ============================================================
@@ -606,14 +607,11 @@ async function handleDrawCards() {
     const tirada = extraerTiradaCruzCelta();
     State.currentTirada = tirada;
 
-    // 2. TIEMPO 0-1: Apertura, reformulación de la pregunta y consentimiento
+    // 2. Apertura breve: anclar la pregunta, sin ritual ni muletillas
     detenerVoz();
     DOM.isSpeaking = true;
     DOM.btnVoice.textContent = "⏹️ Detener Lectura";
-    await hablar("Gracias por confiar en mí. Respira hondo, estoy aquí contigo.", { pausaDespues: 350 });
-    await hablar("He escuchado tu pregunta. La dejo sobre la mesa tal cual la dijiste.", { pausaDespues: 300 });
-    await hablar(`Preguntas: ${pregunta}`, { rate: 0.98, pausaDespues: 500 });
-    await hablar("Voy a barajar y a lanzar las diez cartas, una por una.", { rate: 1.0, pausaDespues: 450 });
+    await hablar(`Escuchas estas cartas sobre ${pregunta}`, { rate: 0.98, pausaDespues: 500 });
 
     // 3. TIEMPO 2: Animación de barajado (no bloquea la lectura si falla)
     await Promise.race([
@@ -631,72 +629,34 @@ async function handleDrawCards() {
     if (DOM.btnDraw) DOM.btnDraw.classList.add("hidden");
     if (DOM.secureAINotice) DOM.secureAINotice.hidden = true;
 
-    // 5. TIEMPO 3: Lanzar y leer en pares (menos repetición, cartas activas elevadas)
-    const marcarPar = (indices) => {
+    // 5. Una sola pasada: cada carta, una a una, ligada a la pregunta y a la anterior.
+    const marcarCarta = (idx) => {
       if (!DOM.parchmentGrid || typeof DOM.parchmentGrid.querySelectorAll !== "function") return;
       const cards = Array.from(DOM.parchmentGrid.querySelectorAll(".parchment"));
-      cards.forEach((el, idx) => {
-        const active = indices.includes(idx);
-        el.classList.toggle("is-speaking", active);
-        el.classList.toggle("is-dimmed", !active && indices.length > 0);
+      cards.forEach((el, i) => {
+        el.classList.toggle("is-speaking", i === idx);
+        el.classList.toggle("is-dimmed", idx >= 0 && i !== idx);
       });
-      if (indices.length > 0 && cards[indices[0]] && typeof cards[indices[0]].scrollIntoView === "function") {
-        cards[indices[0]].scrollIntoView({ behavior: "smooth", block: "nearest", inline: "nearest" });
+      if (idx >= 0 && cards[idx] && typeof cards[idx].scrollIntoView === "function") {
+        cards[idx].scrollIntoView({ behavior: "smooth", block: "nearest", inline: "nearest" });
       }
     };
-    for (let i = 0; i < tirada.length; i += 2) {
-      const a = tirada[i];
-      const b = tirada[i + 1];
-      appendParchment(a, i, DOM.parchmentGrid);
-      if (b) appendParchment(b, i + 1, DOM.parchmentGrid);
-      marcarPar(b ? [i, i + 1] : [i]);
-
-      const describe = (carta) => {
-        // No mencionar posición ni orientación al usuario; la orientación ya influyó en el significado.
-        return `${carta.nombre}: ${carta.significado}`;
-      };
-
-      if (b) {
-        await hablar(`${describe(a)}`, { rate: 0.98, pausaDespues: 180 });
-        await hablar(`${describe(b)}`, { rate: 0.98, pausaDespues: 260 });
-      } else {
-        await hablar(`${describe(a)}`, { rate: 0.98, pausaDespues: 260 });
-      }
+    const temas = clasificarDominioLectura(pregunta);
+    let anterior = "";
+    for (let i = 0; i < tirada.length; i++) {
+      const carta = tirada[i];
+      appendParchment(carta, i, DOM.parchmentGrid);
+      marcarCarta(i);
+      // Pausa breve antes de hablar: deja ver la carta en pantalla.
+      await new Promise(r => setTimeout(r, 1400));
+      const texto = construirFraseCarta(carta, pregunta, temas, anterior, i);
+      await hablar(texto, { rate: 0.96, pausaDespues: 320 });
+      anterior = `${carta.nombre}: ${carta.significado}`;
     }
-    marcarPar([]); // quitar resaltado al terminar
+    marcarCarta(-1);
 
-    // 6. TIEMPO 4: Síntesis cruzada (sin mencionar posición ni orientación al usuario)
-    await hablar("Ahora bien, mira cómo se cruzan las cartas.", { pausaDespues: 350 });
-    const porPos = (n) => tirada.find(c => c.posicion.startsWith(`${n}.`)) || tirada[n - 1];
-    const presente = porPos(1);
-    const desafio = porPos(2);
-    const raiz = porPos(3);
-    const pasado = porPos(4);
-    const corona = porPos(5);
-    const futuro = porPos(6);
-    const actitud = porPos(7);
-    const entorno = porPos(8);
-    const esperanzas = porPos(9);
-    const desenlace = porPos(10);
-    const nC = (c) => c ? c.nombre : "una carta clave";
-    await hablar(`${nC(presente)} y ${nC(desafio)} marcan el centro de tu situación.`, { rate: 0.98, pausaDespues: 250 });
-    await hablar(`${nC(raiz)} con ${nC(entorno)} muestran lo que hay detrás y lo que te rodea.`, { rate: 0.98, pausaDespues: 250 });
-    await hablar(`${nC(pasado)} se va cerrando y ${nC(corona)} señala hacia dónde apunta esto.`, { rate: 0.98, pausaDespues: 250 });
-
-    // 7. TIEMPO 5: Lectura general (siempre) + lectura IA
-    await hablar("Ahora te doy la lectura general de tu pregunta.", { pausaDespues: 350 });
-    await hablar(`Sobre lo que preguntaste: ${pregunta}.`, { rate: 0.98, pausaDespues: 250 });
-    await hablar(`${nC(presente)} muestra lo que estás viviendo ahora. ${presente ? presente.significado : ""}`, { rate: 0.98, pausaDespues: 220 });
-    await hablar(`${nC(desafio)} pone la tensión principal. ${desafio ? desafio.significado : ""}`, { rate: 0.98, pausaDespues: 220 });
-    await hablar(`${nC(actitud)} habla de tu postura, y ${nC(esperanzas)} de lo que deseas y temes.`, { rate: 0.98, pausaDespues: 220 });
-    await hablar(`Lo que se acerca lo marca ${nC(futuro)}. ${futuro ? futuro.significado : ""}`, { rate: 0.98, pausaDespues: 250 });
-    await hablar(`El desenlace probable lo marca ${nC(desenlace)}. ${desenlace ? desenlace.significado : ""}`, { rate: 0.98, pausaDespues: 280 });
-    await hablar("Si sigues el camino actual, esta es la tendencia. Consejo: toma una decisión concreta esta semana y sosténla.", { rate: 0.98, pausaDespues: 350 });
-
+    // 6. Síntesis breve de la IA, sin repetir carta por carta.
     await solicitarLecturaIA(tirada, pregunta);
-
-    // 8. TIEMPO 6: Despedida ritual
-    await hablar("Con esto me despido. Gracias por abrir tu energía conmigo.", { pausaDespues: 200 });
     DOM.isSpeaking = false;
     DOM.btnVoice.textContent = "🔊 Escuchar Lectura (Voz Femenina)";
 
@@ -724,10 +684,11 @@ async function handleDrawCards() {
     State.accessToken = null;
     try { Storage.clearAccessToken(); Storage.clearSession(); } catch {}
     if (DOM.btnNewReading) DOM.btnNewReading.textContent = "Volver al inicio";
+    const autoReturnMs = (CONFIG.AUTO_RETURN_SEG || 45) * 1000;
     setTimeout(() => {
       // volver al inicio después de mostrar la lectura
       if (!DOM.isSpeaking) handleNewReading();
-    }, 15000);
+    }, autoReturnMs);
 
   } catch (err) {
     console.error("Error en tirada:", err);

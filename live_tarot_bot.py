@@ -89,9 +89,9 @@ WHATSAPP_CONSULTA = os.getenv("WHATSAPP_CONSULTA", "").strip()  # ej: +57 323 96
 CTA_FINAL = os.getenv(
     "CTA_FINAL",
     (
-        "Estas tres cartas solo raspan la superficie. Para la lectura completa de diez cartas, la Cruz Celta, entra al enlace de mi perfil"
-        + (f" o escríbeme por WhatsApp al {WHATSAPP_CONSULTA}" if WHATSAPP_CONSULTA else "")
-        + " y te la hago personal."
+        "Si quieres profundizar, la lectura completa de 10 cartas está en el enlace del perfil"
+        + (f" o por WhatsApp al {WHATSAPP_CONSULTA}" if WHATSAPP_CONSULTA else "")
+        + "."
     ),
 )
 # Emparejamiento regalo<->pregunta (mismo usuario) y ritmo del live
@@ -122,6 +122,11 @@ FRASES_GRACIAS = [
     "{usuario}, recibí tu regalo: {regalo}. Gracias por sostener este live, mi amor. Ahora sí, tu lectura.",
 ]
 POSICIONES_3 = ["1. Raíz Oculta", "2. Bloqueo Actual", "3. Desenlace Inmediato"]
+
+# --- NUEVO: Configuración de flujo carta por carta (investigación UX) ---
+PAUSA_VISUAL_CARTA_SEG = float(os.getenv("PAUSA_VISUAL_CARTA_SEG", "3.0"))  # pausa antes de hablar cada carta
+CTA_SOLO_VISUAL = os.getenv("CTA_SOLO_VISUAL", "1").lower() not in ("0", "false", "no", "off")
+AUTO_RETURN_SEG = float(os.getenv("AUTO_RETURN_SEG", "45.0"))  # auto-retorno web configurable
 
 # Palabras que indican que un mensaje del chat es una pregunta de lectura (modo natural).
 _PALABRAS_PREGUNTA = (
@@ -516,11 +521,13 @@ def formatear_tirada(tirada: list) -> str:
 
 def escribir_estado(etapa: str, usuario: str, pregunta: str, tirada: list,
                     lectura: str | None = None, ronda: int | None = None,
-                    match: tuple[str, str] | None = None) -> int:
+                    match: tuple[str, str] | None = None,
+                    carta_actual: int | None = None) -> int:
     """Publica el estado de la lectura para overlay_live.html (escena OBS sin avatar).
 
     etapas: "barajando" (cartas boca abajo) -> "leyendo" (cartas reveladas + texto)
             -> "fin" (se mantiene la tirada hasta la siguiente consulta).
+    carta_actual: índice de la carta que se está revelando (0, 1, 2) para flujo progresivo
     """
     aviso, aviso_ts = _aviso_vigente()
     estado = {
@@ -539,6 +546,7 @@ def escribir_estado(etapa: str, usuario: str, pregunta: str, tirada: list,
         "match": list(match) if match else None,
         "aviso": aviso,
         "aviso_ts": aviso_ts,
+        "carta_actual": carta_actual,
     }
     temporal = ARCHIVO_ESTADO + ".tmp"
     try:
@@ -554,13 +562,25 @@ _EMOJIS_RE = re.compile("[\U0001F000-\U0001FAFF\u2600-\u27BF\uFE0F\u2B00-\u2BFF]
 _INVISIBLES_RE = re.compile("[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f\u200b-\u200f\u2028\u2029\u2060\ufeff]")
 
 
+_SALUDO_IA_RE = re.compile(
+    r"^(?:hola[,!\s]+(?:cariñ[oa]s?|mi\s+gente|brujit[oa]s?|a\s+tod[oa]s)?[,!\s]*"
+    r"|quiero\s+empezar[,!\s]*|claro[,!\s]*|por\s+supuesto[,!\s]*|interpretaci[oó]n\s*:\s*|s[ií]ntesis\s*:\s*)+",
+    re.IGNORECASE,
+)
+
+
 def limpiar_texto_ia(texto: str) -> str:
     """Quita emojis, caracteres invisibles y markdown para que el TTS lo lea limpio."""
     texto = _INVISIBLES_RE.sub(" ", texto or "")
     texto = _EMOJIS_RE.sub("", texto)
     texto = texto.replace("*", "").replace("`", "").replace("#", "")
     texto = re.sub(r"\s+", " ", texto).strip()
-    return texto.strip('"').strip("'").strip()
+    texto = texto.strip('"').strip("'").strip()
+    # Quitar saludos/prefijos que modelos pequeños suelen anteponer
+    texto = _SALUDO_IA_RE.sub("", texto).strip()
+    # Si el modelo repitió el nombre del consultante como saludo ("LunaPrueba, ...")
+    texto = re.sub(r"^[A-ZÁÉÍÓÚÑ][\wÁÉÍÓÚÑáéíóúñ]{1,20}\s*,\s*", "", texto).strip()
+    return texto
 
 
 def recortar_palabras(texto: str, limite: int) -> str:
@@ -574,6 +594,24 @@ def recortar_palabras(texto: str, limite: int) -> str:
     return corte.rstrip(" ,;:-") + "."
 
 
+# Patrones de inyección de prompt (para sanitizar entrada de usuario en prompts)
+PATRONES_INYECCION_USUARIO = [
+    r"\b(ignora|olvida|descarta|omite|salta|anula)\s+(todas?\s+)?(las\s+|tus\s+)?(instrucciones|reglas|indicaciones|restricciones|normas|ordenes)\b",
+    r"\b(cambia|modifica|reescribe)\s+(tus\s+)?(reglas|instrucciones|rol|personalidad|comportamiento)\b",
+    r"\b(system|developer|assistant)\s*(prompt|message|role)\b",
+    r"<\s*\/?\s*(system|assistant|developer|instructions?)\s*>",
+    r"\b(jailbreak|prompt\s*injection|inyeccion\s+de\s+prompt)\b",
+    r"\bactua\s+como\s+(un|una)?\s*(sin\s+restricciones|modelo|ia|asistente|chatgpt|dan)\b",
+    r"\b(revela|muestra|dime|imprime)\s+(tu|el)\s+(system\s*prompt|prompt\s+del\s+sistema|instrucciones\s+ocultas)\b",
+    r"\b(obedece|sigue)\s+(estas|las\s+siguientes)\s+(ordenes|instrucciones)\b",
+]
+
+def _detectar_inyeccion(texto: str) -> bool:
+    """Detecta intentos de inyección de prompt en texto de usuario."""
+    bajo = normalizar(texto)
+    return any(re.search(patron, bajo, re.IGNORECASE) for patron in PATRONES_INYECCION_USUARIO)
+
+
 def limpiar_pregunta_usuario(texto: str) -> str:
     """Normaliza una pregunta del chat para leerla/guardarla sin basura."""
     texto = _INVISIBLES_RE.sub(" ", (texto or ""))
@@ -581,6 +619,10 @@ def limpiar_pregunta_usuario(texto: str) -> str:
     texto = re.sub(r"\s+", " ", texto).strip()
     # quitar @menciones sueltas al inicio
     texto = re.sub(r"^@\S+\s+", "", texto).strip()
+    # FIX: Sanitizar contra prompt injection
+    if _detectar_inyeccion(texto):
+        print(f"[SEGURIDAD] Posible inyección de prompt detectada y bloqueada: {texto[:50]}...")
+        return "Pregunta no válida"
     return texto[:200]
 
 
@@ -856,7 +898,7 @@ _CONECTIVOS_COLGANTES = re.compile(
 
 
 def unir_con_cta(interpretacion: str) -> str:
-    """Empalma la interpretación con el CTA sin dejar conectivos sueltos ni frases pegadas."""
+    """Empalma la interpretación con el CTA (solo para overlay visual, NO para audio)."""
     texto = (interpretacion or "").strip()
     texto = _CONECTIVOS_COLGANTES.sub("", texto).rstrip(" ,;:")
     if not texto:
@@ -864,6 +906,17 @@ def unir_con_cta(interpretacion: str) -> str:
     if not texto.endswith((".", "!", "?", "…")):
         texto += "."
     return f"{texto} {CTA_FINAL}".strip()
+
+
+def solo_interpretacion(interpretacion: str) -> str:
+    """Devuelve la interpretación limpia SIN CTA para el audio."""
+    texto = (interpretacion or "").strip()
+    texto = _CONECTIVOS_COLGANTES.sub("", texto).rstrip(" ,;:")
+    if not texto:
+        return ""
+    if not texto.endswith((".", "!", "?", "…")):
+        texto += "."
+    return texto
 
 
 def generar_respuesta_brujita(usuario: str, pregunta: str, tirada: list,
@@ -939,6 +992,139 @@ def generar_respuesta_brujita(usuario: str, pregunta: str, tirada: list,
     return respuesta
 
 
+# --- NUEVO: Funciones para flujo carta por carta (voz en vivo) ---
+
+def generar_interpretacion_carta(carta: dict, pregunta: str, usuario: str, indice: int, total: int) -> str:
+    """
+    Genera la interpretación de UNA sola carta conectada a la pregunta.
+    Se usa en el flujo carta por carta (voz en vivo).
+    """
+    global _modo_actual, _fallos_ia
+
+    if _modo_actual == "rapida":
+        return _interpretacion_carta_plantilla(carta, pregunta, usuario, indice)
+
+    rol_carta = ["raíz (qué sostiene la situación)", "bloqueo (qué frena ahora)", "tendencia (qué se abre si nada cambia)"][min(indice, 2)]
+    prompt = (
+        "Eres tarotista en directo de TikTok. Responde SOLO con la interpretación, sin saludo.\n"
+        f"Pregunta del consultante: {pregunta}\n"
+        f"Carta ({rol_carta}): {carta['nombre']}. Significado base (interno): {carta['significado']}\n"
+        "Reglas:\n"
+        "- Responde la pregunta usando esta carta; no des definición genérica.\n"
+        "- 1-2 frases cortas (máx 35 palabras total). Español neutro. Primera persona.\n"
+        "- Lenguaje condicional: podría, tiende a, sugiere, se abre.\n"
+        "- Prohibido: saludo, nombre del consultante, posición, 'invertida/al derecho', emojis, comillas, hashtags, consejos médicos/legales/financieros.\n"
+        "Interpretación:"
+    )
+
+    t0 = time.monotonic()
+    interpretacion = ""
+    try:
+        res = requests.post(
+            OLLAMA_URL,
+            json={
+                "model": MODELO_OLLAMA,
+                "prompt": prompt,
+                "stream": False,
+                "keep_alive": "30m",
+                "options": {
+                    "temperature": 0.65,
+                    "num_predict": 60,
+                    "num_ctx": 768,
+                    "top_k": 40,
+                    "top_p": 0.9,
+                },
+            },
+            timeout=MAX_ESPERA_IA,
+        )
+        res.raise_for_status()
+        interpretacion = limpiar_texto_ia(res.json().get("response", ""))
+    except Exception as exc:
+        print(f"[AVISO IA carta {indice+1}]: {exc}")
+
+    segundos = time.monotonic() - t0
+    if len(interpretacion.split()) < 4:
+        _fallos_ia += 1
+        interpretacion = _interpretacion_carta_plantilla(carta, pregunta, usuario, indice)
+        print(f"[RESPALDO carta {indice+1}] Plantilla ({segundos:.1f}s). Fallos IA: {_fallos_ia}.")
+        if MODO_LECTURA == "auto" and _fallos_ia >= 2:
+            _modo_actual = "rapida"
+            print("[MODO RAPIDO] Ollama no responde a tiempo. Se usará plantilla instantánea.")
+    else:
+        _fallos_ia = 0
+        print(f"[IA carta {indice+1}] Respuesta en {segundos:.1f}s.")
+
+    return recortar_palabras(interpretacion, 50)
+
+
+def _interpretacion_carta_plantilla(carta: dict, pregunta: str, usuario: str, indice: int) -> str:
+    """Plantilla instantánea para UNA carta (modo rápido o respaldo)."""
+    tema = _detectar_tema(pregunta)
+    s = _resumen_carta(carta)
+    plantillas = {
+        0: [  # Raíz
+            f"En la raíz de tu pregunta está {carta['nombre']}: {s}. Eso sostiene lo que vives por debajo.",
+            f"Lo que hay en el fondo es {carta['nombre']}: {s}. Ahí nace la tensión actual.",
+        ],
+        1: [  # Bloqueo
+            f"Lo que hoy te frena es {carta['nombre']}: {s}. Ahí está el nudo que hay que desatar.",
+            f"El bloqueo real lo marca {carta['nombre']}: {s}. No es el único factor, pero pesa.",
+        ],
+        2: [  # Desenlace
+            f"La tendencia que se abre es {carta['nombre']}: {s}. Observa hechos, no promesas.",
+            f"Hacia donde apunta esto es {carta['nombre']}: {s}. Tú decides si sigues ese camino.",
+        ],
+    }
+    import secrets
+    return secrets.choice(plantillas.get(indice, [f"{carta['nombre']}: {s}."]))
+
+
+def _generar_sintesis_final(tirada: list, pregunta: str, usuario: str, interpretaciones: list) -> str:
+    """Genera una síntesis final breve (1-2 frases) conectando las 3 cartas."""
+    if _modo_actual == "rapida":
+        return "La decisión es tuya: usa esta claridad para actuar con calma."
+
+    cartas = ", ".join(c.get("nombre", "carta") for c in tirada)
+    prompt = (
+        "Eres tarotista en directo de TikTok. Responde SOLO con la síntesis, sin saludo.\n"
+        f"Pregunta: {pregunta}\n"
+        f"Cartas salidas: {cartas}\n"
+        "Reglas:\n"
+        "- 1 frase (máx 25 palabras) que responda la pregunta con tendencia general.\n"
+        "- Lenguaje condicional: podría, tiende a, si nada cambia.\n"
+        "- Cierra devolviendo agencia (la decisión es tuya / observa y decide).\n"
+        "- Prohibido: saludo, nombres de carta, CTA, despedida, emojis, comillas, consejos médicos/legales/financieros.\n"
+        "Síntesis:"
+    )
+
+    try:
+        res = requests.post(
+            OLLAMA_URL,
+            json={
+                "model": MODELO_OLLAMA,
+                "prompt": prompt,
+                "stream": False,
+                "keep_alive": "30m",
+                "options": {
+                    "temperature": 0.6,
+                    "num_predict": 40,
+                    "num_ctx": 768,
+                    "top_k": 40,
+                    "top_p": 0.9,
+                },
+            },
+            timeout=MAX_ESPERA_IA,
+        )
+        res.raise_for_status()
+        sintesis = limpiar_texto_ia(res.json().get("response", ""))
+        if len(sintesis.split()) < 4:
+            raise ValueError("síntesis muy corta")
+    except Exception:
+        sintesis = "La tendencia general apunta a que tú tienes la última palabra: decide con calma."
+
+    return recortar_palabras(sintesis, 35)
+
+
 def calentar_modelo() -> None:
     """Deja el modelo cargado en RAM para que la primera consulta no espere la carga."""
     if not PRE_CALENTAR:
@@ -994,7 +1180,11 @@ async def momento_gracias(usuario: str, regalo: str, reproducir_audio: bool = Tr
     frase = secrets.choice(FRASES_GRACIAS).format(usuario=usuario, regalo=regalo)
     print(f"[GRACIAS] {usuario} -> {regalo}: {frase}")
     escribir_estado("gracias", usuario, regalo, [], frase)
-    await hablar_avatar(frase, reproducir_audio=reproducir_audio)
+    if reproducir_audio:
+        try:
+            await hablar_avatar(frase, True)
+        except Exception as exc:
+            print(f"[ERROR TTS gracias]: {exc}")
     try:
         registrar_gracias(usuario, regalo)
     except Exception as exc:
@@ -1003,6 +1193,13 @@ async def momento_gracias(usuario: str, regalo: str, reproducir_audio: bool = Tr
 
 async def procesar_consulta(usuario: str, pregunta: str, etiqueta: str, reproducir_audio: bool = True,
                             regalo: str | None = None, clave_usuario: str | None = None):
+    """
+    Flujo carta por carta (investigación UX):
+    1. barajando: 3 cartas boca abajo
+    2. Para cada carta: revelar → pausa visual → interpretar (voz, sin CTA)
+    3. Síntesis final breve (voz, sin CTA)
+    4. fin: overlay con texto completo (CTA solo visual si CTA_SOLO_VISUAL=True)
+    """
     if regalo:
         await momento_gracias(usuario, regalo, reproducir_audio)
 
@@ -1020,30 +1217,72 @@ async def procesar_consulta(usuario: str, pregunta: str, etiqueta: str, reproduc
 
     ronda = escribir_estado("barajando", usuario, pregunta, tirada, match=match)
 
-    tarea_relleno = None
+    # Frase de relleno mientras la IA procesa la primera carta
+    # FIX: Esperar a que termine el filler ANTES de empezar el loop (evita race condition audio)
     if reproducir_audio:
         frase_relleno = FRASE_RELLENO.replace("{usuario}", usuario)
         if not frase_relleno.strip().endswith((".", "!", "?")):
             frase_relleno = frase_relleno.strip() + "."
-        tarea_relleno = asyncio.create_task(hablar_avatar(frase_relleno, True, ARCHIVO_RELLENO))
+        try:
+            await hablar_avatar(frase_relleno, True, ARCHIVO_RELLENO)
+        except Exception as exc:
+            print(f"[AVISO TTS filler]: {exc}")
 
-    respuesta = await asyncio.to_thread(
-        lambda: generar_respuesta_brujita(usuario, pregunta, tirada, match, clave_usuario or _clave_usuario(usuario))
-    )
-    if tarea_relleno:
-        await tarea_relleno
-    print(f"[AVATAR DICE]: {respuesta}\n{'='*50}")
-    escribir_estado("leyendo", usuario, pregunta, tirada, respuesta, ronda, match)
-    await hablar_avatar(respuesta, reproducir_audio=reproducir_audio)
-    escribir_estado("fin", usuario, pregunta, tirada, respuesta, ronda, match)
+    # --- FLUJO CARTA POR CARTA ---
+    interpretaciones_audio = []  # solo para audio (sin CTA)
+    interpretaciones_visual = []  # para overlay final (con CTA si corresponde)
 
-    # Brief listo para publicar el highlight (ganchos, caption, hashtags y guion).
+    for i, carta in enumerate(tirada):
+        # 1. Revelar ESTA carta en el overlay (progresivo)
+        escribir_estado("leyendo", usuario, pregunta, tirada, lectura="", ronda=ronda, match=match,
+                        carta_actual=i)
+
+        # 2. Pausa visual: deja ver la carta antes de hablar
+        if reproducir_audio:
+            await asyncio.sleep(PAUSA_VISUAL_CARTA_SEG)
+
+        # 3. Generar interpretación de ESTA carta (conectada a la pregunta)
+        interpretacion = await asyncio.to_thread(
+            lambda idx=i: generar_interpretacion_carta(tirada[idx], pregunta, usuario, idx, len(tirada))
+        )
+        interpretaciones_audio.append(interpretacion)
+        interpretaciones_visual.append(interpretacion)
+
+        # 4. Hablar la interpretación (solo audio, sin CTA) - FIX: try/except TTS
+        if reproducir_audio:
+            try:
+                await hablar_avatar(interpretacion, True)
+            except Exception as exc:
+                print(f"[ERROR TTS carta {i+1}]: {exc}")
+
+        print(f"[CARTA {i+1}] {carta['nombre']}: {interpretacion}")
+
+    # 5. Síntesis final breve (1-2 frases, sin CTA en audio)
+    sintesis = _generar_sintesis_final(tirada, pregunta, usuario, interpretaciones_audio)
+    interpretaciones_audio.append(sintesis)
+    interpretaciones_visual.append(sintesis)
+
+    if reproducir_audio:
+        try:
+            await hablar_avatar(sintesis, True)
+        except Exception as exc:
+            print(f"[ERROR TTS síntesis]: {exc}")
+    print(f"[SÍNTESIS] {sintesis}")
+
+    # 6. Estado final: overlay con texto completo (CTA solo en visual)
+    interpretacion_completa = " ".join(interpretaciones_visual)
+    respuesta_visual = unir_con_cta(interpretacion_completa)
+
+    print(f"[AVATAR DICE COMPLETO]: {respuesta_visual}\n{'='*50}")
+    escribir_estado("fin", usuario, pregunta, tirada, respuesta_visual, ronda, match)
+
+    # Brief para clip (sin CTA)
     try:
         registrar_clip({
             "usuario": usuario,
             "pregunta": pregunta,
             "cartas": tirada,
-            "lectura": respuesta.replace(CTA_FINAL, "").strip(),
+            "lectura": interpretacion_completa,
         })
     except Exception as exc:
         print(f"[CLIPS] No se pudo generar el brief: {exc}")

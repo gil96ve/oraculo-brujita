@@ -472,3 +472,105 @@ export function construirGuionPares(tirada) {
     cartas: [cartaPorPosicion(tirada, par.a), cartaPorPosicion(tirada, par.b)].filter(Boolean)
   }));
 }
+
+// ============================================================
+// FUNCIONES PARA EL FLUJO DE VOZ EN APP.JS (una carta a la vez)
+// ============================================================
+
+/**
+ * Clasifica el dominio de la pregunta para la lectura en voz.
+ * Reutiliza la lógica de clasificarPregunta pero devuelve una estructura simplificada.
+ */
+export function clasificarDominioLectura(pregunta = "") {
+  const dominio = clasificarPregunta(pregunta);
+  return {
+    principal: dominio.id,
+    etiqueta: dominio.etiqueta,
+    confianza: dominio.confianza,
+    secundarios: (dominio.secundarios || []).map(s => s.id),
+    senales: dominio.senales || []
+  };
+}
+
+/**
+ * Construye la frase que se dice en voz para cada carta individual.
+ * @param {Object} carta - { nombre, significado, posicion, invertida, tipo, palo }
+ * @param {string} pregunta - Pregunta literal del consultante
+ * @param {Object} temas - Resultado de clasificarDominioLectura
+ * @param {string} anterior - Texto de la carta anterior para conectar
+ * @param {number} indice - Índice 0-9 de la carta en la tirada
+ */
+export function construirFraseCarta(carta, pregunta, temas, anterior, indice) {
+  const POSICIONES_CORTA = [
+    "Presente", "Desafío", "Raíz", "Pasado", "Corona",
+    "Futuro", "Actitud", "Entorno", "Esperanzas", "Desenlace"
+  ];
+  const posicion = POSICIONES_CORTA[indice] || `carta ${indice + 1}`;
+
+  // Conectar con la anterior si hay algo previo
+  const puente = anterior
+    ? " Esto se conecta con lo que acabamos de ver: "
+    : "";
+
+  // Lenguaje según dominio para la frase de esta carta
+  const lente = lentePorDominio(temas.principal, carta);
+
+  return `${puente}En el ${posicion.toLowerCase()}, ${carta.nombre} muestra ${lente}. ${carta.significado}`;
+}
+
+function lentePorDominio(dominio, carta) {
+  const clave = (carta.palo || carta.tipo || "").toLowerCase();
+  const esMayor = carta.tipo === "mayor" || !carta.palo;
+
+  const MAPA = {
+    amor: {
+      mayor: "un aprendizaje de fondo en el vínculo",
+      bastos: "pasión, iniciativa o deseo de mover algo",
+      copas: "afecto, intimidad o lo que se da y recibe",
+      espadas: "comunicación, verdad o roces mentales",
+      oros: "estabilidad, compromiso práctico o rutina"
+    },
+    trabajo: {
+      mayor: "un cambio de etapa profesional",
+      bastos: "empuje, proyecto o competencia",
+      copas: "clima humano, vocación o satisfacción",
+      espadas: "estrategia, presión o decisión clara",
+      oros: "dinero, oficio o constancia"
+    },
+    decision: {
+      mayor: "una encrucijada de valores",
+      bastos: "actuar ya o medir el impulso",
+      copas: "decidir por lo que sientes",
+      espadas: "cortar, definir o decir que no",
+      oros: "coste real y beneficio concreto"
+    },
+    salud: {
+      mayor: "un proceso de fondo que pide mirada amplia",
+      bastos: "energía disponible y desgaste",
+      copas: "estado emocional y descanso",
+      espadas: "mente inquieta, estrés o insomnio",
+      oros: "cuerpo, hábitos y descanso"
+    },
+    espiritual: {
+      mayor: "una prueba de sentido",
+      bastos: "voluntad puesta a prueba",
+      copas: "fe y sensibilidad",
+      espadas: "verdad que incomoda",
+      oros: "lo que se construye con paciencia"
+    },
+    general: {
+      mayor: "un tema mayor que ordena el resto",
+      bastos: "acción y energía",
+      copas: "emociones y vínculos",
+      espadas: "pensamiento y decisiones",
+      oros: "lo material y lo concreto"
+    }
+  };
+
+  const dominioMapa = MAPA[dominio] || MAPA.general;
+  return dominioMapa[clave] || dominioMapa.mayor;
+}
+
+export { lentePorDominio };
+
+// Exportaciones principales ya están en memory-engine.js

@@ -81,7 +81,7 @@ globalThis.document = {
 };
 globalThis.requestAnimationFrame = callback => callback();
 
-await import("../app.js");
+await import("../app.js?v=7");
 onReady();
 
 test("failed reading does not leave a previous reading copyable", async () => {
@@ -94,7 +94,7 @@ test("failed reading does not leave a previous reading copyable", async () => {
   };
   const originalSetTimeout = globalThis.setTimeout;
   const originalConsoleError = console.error;
-  globalThis.setTimeout = () => 0;
+  globalThis.setTimeout = cb => { cb(); return 0; };
   console.error = () => {};
 
   try {
@@ -185,7 +185,7 @@ test("expired access returns the user to the code-entry gate", async () => {
   elements.get("user-question").value = "¿Qué viene después?";
   const originalSetTimeout = globalThis.setTimeout;
   const originalConsoleError = console.error;
-  globalThis.setTimeout = () => 0;
+  globalThis.setTimeout = cb => { cb(); return 0; };
   console.error = () => {};
 
   try {
@@ -225,7 +225,7 @@ test("la lectura enviada al modelo incluye dominio, pares y regla de posición i
   elements.get("ritual-workspace").hidden = false;
   elements.get("user-question").value = "¿Debo dejar mi trabajo para emprender?";
   const originalSetTimeout = globalThis.setTimeout;
-  globalThis.setTimeout = () => 0;
+  globalThis.setTimeout = cb => { cb(); return 0; };
 
   try {
     await elements.get("btn-draw").fire("click");

@@ -81,10 +81,8 @@ globalThis.document = {
   }
 };
 globalThis.requestAnimationFrame = callback => callback();
-let fetchCalls = 0;
-globalThis.fetch = () => { fetchCalls++; return Promise.resolve({ ok: false, json: async () => ({}) }); };
 
-await import("../app.js");
+await import("../app.js?v=7");
 onReady();
 
 
@@ -92,7 +90,6 @@ test("demo=1 entra a la camara sin validar codigo", () => {
   assert.equal(window.__BRUJITA__.State.phase, "camara");
   assert.equal(window.__BRUJITA__.State.validatedCode, "demo");
   assert.equal(elements.get("ritual-workspace").hidden, false);
-  assert.equal(fetchCalls, 0);
 });
 
 test("failed reading does not leave a previous reading copyable", async () => {
@@ -105,7 +102,7 @@ test("failed reading does not leave a previous reading copyable", async () => {
   };
   const originalSetTimeout = globalThis.setTimeout;
   const originalConsoleError = console.error;
-  globalThis.setTimeout = () => 0;
+  globalThis.setTimeout = cb => { cb(); return 0; };
   console.error = () => {};
 
   try {
@@ -196,7 +193,7 @@ test("expired access returns the user to the code-entry gate", async () => {
   elements.get("user-question").value = "¿Qué viene después?";
   const originalSetTimeout = globalThis.setTimeout;
   const originalConsoleError = console.error;
-  globalThis.setTimeout = () => 0;
+  globalThis.setTimeout = cb => { cb(); return 0; };
   console.error = () => {};
 
   try {

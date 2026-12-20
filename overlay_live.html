@@ -882,12 +882,14 @@ function escribirTexto(texto, duracionObjetivo = 9000, opciones = {}) {
 
 let ultimaRonda = null;
 let ultimaEtapa = null;
+let ultimaCartaActual = -1;
 
 function aplicarEstado(estado) {
   pintarExtras(estado);
   const etapa = estado.etapa || "idle";
   const ronda = estado.ronda ?? null;
   const nuevaRonda = ronda !== null && ronda !== ultimaRonda;
+  const cartaActual = typeof estado.carta_actual === "number" ? estado.carta_actual : -1;
 
   document.body.dataset.etapa = etapa;
 
@@ -898,22 +900,37 @@ function aplicarEstado(estado) {
 
   if (nuevaRonda) {
     ultimaRonda = ronda;
+    ultimaCartaActual = -1;
     $quien.textContent = estado.usuario ? `Consulta de ${estado.usuario}` : "Consulta";
     $pregunta.textContent = estado.pregunta ? `“${estado.pregunta}”` : "";
     pintarCartas(estado.cartas);
     escribirTexto("");
   }
 
-  // "leyendo" y "fin" muestran las cartas boca arriba. Si la escena se abre
-  // cuando la lectura ya avanzó, se sincroniza igual en vez de quedarse en blanco.
+  // "leyendo" y "fin" muestran las cartas boca arriba.
   const revelado = etapa === "leyendo" || etapa === "fin";
-  const entrandoEnRevelado = revelado && !(ultimaEtapa === "leyendo" || ultimaEtapa === "fin");
 
   if (etapa === "barajando" && (nuevaRonda || ultimaEtapa !== "barajando")) {
     [...$mesa.querySelectorAll(".slot")].forEach(s => s.classList.remove("revelada"));
   }
 
-  if (revelado && (entrandoEnRevelado || nuevaRonda)) {
+  // FIX: Revelado progresivo - solo revela hasta carta_actual
+  if (revelado && cartaActual >= 0) {
+    const slots = [...$mesa.querySelectorAll(".slot")];
+    // Revelar cartas que no estaban reveladas y están <= cartaActual
+    for (let i = ultimaCartaActual + 1; i <= cartaActual && i < slots.length; i++) {
+      if (!slots[i].classList.contains("revelada")) {
+        slots[i].classList.add("revelada");
+      }
+    }
+    ultimaCartaActual = Math.max(ultimaCartaActual, cartaActual);
+    
+    // Escribir texto cuando entramos en "leyendo" o avanza carta_actual
+    if (etapa === "leyendo") {
+      setTimeout(() => escribirTexto(estado.lectura), 300);
+    }
+  } else if (revelado && (entrandoEnRevelado || nuevaRonda)) {
+    // Fallback: revelar todas si no hay carta_actual (compatibilidad)
     revelarCartas();
     if (etapa === "leyendo") {
       setTimeout(() => escribirTexto(estado.lectura), 900);
@@ -935,6 +952,7 @@ function aplicarEstado(estado) {
 
   if (etapa === "idle") {
     ultimaRonda = null;
+    ultimaCartaActual = -1;
     $quien.textContent = "";
     $pregunta.textContent = "";
     pintarCartas([]);

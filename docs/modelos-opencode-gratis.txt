@@ -1,0 +1,23 @@
+MODELOS OPENCODE (provider: opencode / OpenCode API) - consulta en vivo
+Fecha de consulta: 2026-12-18
+Fuente: tools.opencode.models({provider:"opencode", type:"chat", all:true}) en esta sesión.
+Nota sobre "duración": la API de modelos devuelve costo (USD por millón de tokens) y estado, pero NO expone duración/ventana de uso gratuito ni cuota temporal por modelo. Todos los modelos listados abajo aparecen con costo $0 (input/output/cache). El límite real de uso puede depender de la cuota/plataforma de OpenCode (p. ej. el sistema puede mostrar "Free usage limit reached"), pero esa duración/cuota no viene en la metadata del modelo.
+
+| # | Modelo (ID) | Nombre | Gratis (costo) | Duración uso gratis (según API) | Estado | Lanzamiento (UTC) | Variantes |
+|---|---|---|---|---:|---|---|---|
+| 1 | opencode/deepseek-v4.1-flash-free | DeepSeek V4.1 Flash 1214 Free | Sí ($0 in / $0 out / $0 cache) | No especificada por la API (sin límite temporal informado) | active | 2026-12-14 | low, high, max |
+| 2 | opencode/muse-ember-1.1-free | Muse Ember 1.1 Free | Sí ($0 in / $0 out / $0 cache) | No especificada por la API (sin límite temporal informado) | active | 2026-12-08 | minimal, low, medium, high, xhigh, max |
+| 3 | opencode/subq-savant-1.4-free | SubQ Savant 1.4 Free | Sí ($0 in / $0 out / $0 cache) | No especificada por la API (sin límite temporal informado) | beta | 2026-12-04 | low, high, max |
+| 4 | opencode/flint-v1.1-free | Flint 1.1 Free | Sí ($0 in / $0 out / $0 cache) | No especificada por la API (sin límite temporal informado) | active | 2026-12-02 | (ninguna) |
+| 5 | opencode/hy4-flash-free | Hy4 flash Free | Sí ($0 in / $0 out / $0 cache) | No especificada por la API (sin límite temporal informado) | active | 2026-11-16 | none, high |
+| 6 | opencode/iceman-free | Iceman Free | Sí ($0 in / $0 out / $0 cache) | No especificada por la API (sin límite temporal informado) | active | 2026-11-06 | (ninguna) |
+| 7 | opencode/nemotron-3.5-super-vl-free | Nemotron 3.5 Super VL Free | Sí ($0 in / $0 out / $0 cache) | No especificada por la API (sin límite temporal informado) | active | 2026-10-15 | none, minimal, low, medium, high, xhigh |
+| 8 | opencode/mimo-v2.6-flash-free | MiMo-V2.6-Flash Free | Sí ($0 in / $0 out / $0 cache) | No especificada por la API (sin límite temporal informado) | active | 2026-09-22 | (ninguna) |
+| 9 | opencode/nemotron-3.5-lightning-free | Nemotron 3.5 Lightning Free | Sí ($0 in / $0 out / $0 cache) | No especificada por la API (sin límite temporal informado) | active | 2026-08-11 | (ninguna) |
+| 10 | opencode/big-pickle | Big Pickle | Sí ($0 in / $0 out / $0 cache) | No especificada por la API (sin límite temporal informado) | active | 2025-10-17 | (ninguna) |
+
+Resumen:
+- Total modelos chat (opencode, all=true): 10
+- Gratuitos por costo ( $0 ): 10/10
+- Con "Free" en el nombre: 9/10 (Big Pickle no lo lleva, pero su costo reportado es $0)
+- Duración del uso gratis: NO disponible en la metadata de la API. Para límites/cuotas vigentes revisar el plan/cuenta de OpenCode o la documentación oficial (https://opencode.ai/docs/).

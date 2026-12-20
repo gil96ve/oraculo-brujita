@@ -7,6 +7,8 @@ import {
   construirPromptLectura,
   limpiarSalida,
   evaluarLectura,
+  evaluarSintesis,
+  generarSintesisLocal,
   construirGuionPares,
   POSICIONES
 } from "../reading-engine.js";
@@ -90,16 +92,23 @@ test("el contexto incluye las 10 cartas y la función de cada posición", () => 
   assert.ok(!/invertid/i.test(contexto));
 });
 
-test("el prompt incluye pregunta, reglas y formato de salida", () => {
+test("el prompt pide una síntesis breve alineada con la pasada carta por carta", () => {
   const tirada = tiradaFija();
   const { prompt, dominio } = construirPromptLectura(tirada, "¿Me va a dejar mi pareja?");
   assert.equal(dominio.id, "amor");
   assert.ok(prompt.includes("¿Me va a dejar mi pareja?"));
-  assert.match(prompt, /LECTURA GENERAL/);
-  assert.match(prompt, /Diagnóstico Central/);
-  assert.match(prompt, /Veredicto Final/);
+  assert.match(prompt, /SÍNTESIS BREVE/);
+  assert.match(prompt, /2 a 4 frases/);
+  assert.match(prompt, /lenguaje condicional/i);
+  assert.match(prompt, /la decisión es tuya/i);
+  assert.match(prompt, /No repitas la pasada carta por carta/i);
   assert.match(prompt, /NUNCA las menciones/i);
-  assert.match(prompt, /Frase para recordar/);
+  assert.match(prompt, /DOMINIO DETECTADO/);
+  assert.match(prompt, /VARIABLES DE ESTA SESIÓN/);
+  // No debe pedir el formato largo anterior
+  assert.doesNotMatch(prompt, /###\s*(?:Diagnóstico Central|Lo Oculto|Línea Temporal|Veredicto Final)/);
+  assert.doesNotMatch(prompt, /320-420 palabras/);
+  assert.doesNotMatch(prompt, /Frase para recordar:\s*\.\.\./);
 });
 
 test("limpiarSalida elimina posición y orientación", () => {
@@ -112,31 +121,69 @@ test("limpiarSalida elimina posición y orientación", () => {
   assert.ok(salida.includes("La Torre"));
 });
 
-test("evaluarLectura acepta una lectura completa", () => {
+test("evaluarSintesis acepta una síntesis breve sin exigir Lectura General ni 3 cartas", () => {
   const tirada = tiradaFija();
-  const texto = [
-    "### Diagnóstico Central",
-    "La Torre y el As de Espadas marcan el centro. Algo se rompe para que la verdad salga.",
-    "### Lo Oculto y el Entorno",
-    "La Sacerdotisa guarda lo que aún no se dice. La Emperatriz sostiene desde el cuidado.",
-    "### Línea Temporal (Pasado-Futuro)",
-    "El Cinco de Copas se cierra. El Ocho de Bastos trae movimiento en semanas.",
-    "### Veredicto Final con Consejo Accionable",
-    "LECTURA GENERAL: la tendencia es romper con lo que ya no sostiene y reconstruir con datos claros.",
-    "Frase para recordar: lo que cae deja ver el suelo."
-  ].join("\n");
-  const qa = evaluarLectura(texto, { pregunta: "¿Debo dejar mi trabajo?", tirada });
+  const texto = "Sobre tu relación, La Torre y El Mundo sugieren que algo se rompe para cerrar un ciclo. Si nada cambia, la tensión tiende a crecer. La decisión es tuya: observa y decide.";
+  const qa = evaluarSintesis(texto, { pregunta: "¿Me va a dejar mi pareja?", tirada });
   assert.equal(qa.ok, true);
   assert.deepEqual(qa.graves, []);
+  assert.equal(qa.mencionadas.length, 2);
+  assert.doesNotMatch(texto, /lectura general/i);
+  // El alias histórico evalúa con el mismo contrato
+  assert.equal(evaluarLectura(texto, { pregunta: "¿Me va a dejar mi pareja?", tirada }).ok, true);
 });
 
-test("evaluarLectura detecta fugas y falta de lectura general", () => {
-  const tirada = tiradaFija();
-  const qa = evaluarLectura("La Torre invertida en la posición 1 lo explica todo.", { tirada });
+test("evaluarSintesis detecta texto vacío", () => {
+  const qa = evaluarSintesis("   ", { tirada: tiradaFija() });
   assert.equal(qa.ok, false);
-  assert.ok(qa.graves.includes("sin_lectura_general"));
+  assert.ok(qa.graves.includes("vacia"));
+});
+
+test("evaluarSintesis detecta posición u orientación", () => {
+  const qa = evaluarSintesis("La Torre invertida en la posición 1 lo explica todo.", { tirada: tiradaFija() });
+  assert.equal(qa.ok, false);
   assert.ok(qa.graves.includes("menciona_posicion_u_orientacion"));
-  assert.ok(qa.graves.includes("pocas_cartas"));
+});
+
+test("evaluarSintesis detecta determinismo", () => {
+  const qa = evaluarSintesis("Esto definitivamente va a pasar y nunca vas a salir de ahí.", { tirada: tiradaFija() });
+  assert.equal(qa.ok, false);
+  assert.ok(qa.graves.includes("determinista"));
+});
+
+test("evaluarSintesis rechaza el formato heredado y avisa consejo vago", () => {
+  const tirada = tiradaFija();
+  const heredado = evaluarSintesis("### Diagnóstico Central\nLa Torre rompe lo viejo.", { tirada });
+  assert.equal(heredado.ok, false);
+  assert.ok(heredado.graves.includes("formato_heredado"));
+
+  const conLecturaGeneral = evaluarSintesis("Lectura general: La Torre sugiere un cierre de ciclo y la decisión es tuya.", { tirada });
+  assert.equal(conLecturaGeneral.ok, false);
+  assert.ok(conLecturaGeneral.graves.includes("formato_heredado"));
+
+  const vago = evaluarSintesis("Podrías hablar con ella cuando puedas, sin apuro, y ver qué pasa después.", { tirada });
+  assert.ok(vago.avisos.includes("consejo_vago"));
+});
+
+test("evaluarSintesis rechaza una lectura excesivamente larga", () => {
+  const tirada = tiradaFija();
+  const larga = Array.from({ length: 160 }, (_, i) => `palabra${i}`).join(" ") + ".";
+  const qa = evaluarSintesis(larga, { tirada });
+  assert.equal(qa.ok, false);
+  assert.ok(qa.graves.includes("larga"));
+});
+
+test("generarSintesisLocal produce un fallback breve y válido", () => {
+  const tirada = tiradaFija();
+  const pregunta = "¿Me va a dejar mi pareja?";
+  const texto = generarSintesisLocal(tirada, pregunta);
+  const qa = evaluarSintesis(texto, { pregunta, tirada });
+  assert.equal(qa.ok, true);
+  assert.match(texto, /¿Me va a dejar mi pareja\?/);
+  assert.match(texto, /la decisión es tuya/i);
+  assert.doesNotMatch(texto, /###|lectura general|frase para recordar/i);
+  const frases = (texto.match(/[.!?](?=\s|$)/g) || []).length;
+  assert.ok(frases >= 2 && frases <= 4, `frases inesperadas: ${frases}`);
 });
 
 test("el guion de voz devuelve 5 pares con dos cartas", () => {

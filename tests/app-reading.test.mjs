@@ -84,28 +84,32 @@ globalThis.requestAnimationFrame = callback => callback();
 await import("../app.js?v=7");
 onReady();
 
-test("failed reading does not leave a previous reading copyable", async () => {
+test("failed AI reading falls back to brief local synthesis without keeping the previous reading", async () => {
   stored.set("tarot_last_reading", "Lectura anterior");
   elements.get("user-question").value = "¿Qué viene después?";
+  window.__BRUJITA__.State.hasCompletedReading = false;
   window.__BRUJITA__.State.aiClient = {
     async ask() {
       throw new Error("Ollama no disponible");
     }
   };
   const originalSetTimeout = globalThis.setTimeout;
-  const originalConsoleError = console.error;
+  const originalConsoleWarn = console.warn;
   globalThis.setTimeout = cb => { cb(); return 0; };
-  console.error = () => {};
+  console.warn = () => {};
 
   try {
     await elements.get("btn-draw").fire("click");
   } finally {
     globalThis.setTimeout = originalSetTimeout;
-    console.error = originalConsoleError;
+    console.warn = originalConsoleWarn;
   }
 
-  assert.equal(stored.get("tarot_last_reading"), "");
-  assert.equal(elements.get("btn-copy").classList.contains("hidden"), true);
+  const lectura = window.__BRUJITA__.State.lastReadingText || "";
+  assert.match(lectura, /¿Qué viene después\?/);
+  assert.match(lectura, /la decisión es tuya/i);
+  assert.doesNotMatch(lectura, /###|lectura general|frase para recordar/i);
+  assert.notEqual(lectura, "Lectura anterior");
 });
 
 test("valid access code is checked by the configured server", async () => {
@@ -172,6 +176,7 @@ test("expired access returns the user to the code-entry gate", async () => {
   // Aislar estado: los tests anteriores pudieron mutar CONFIG
   CONFIG.ACCESS_API_URL = "https://access.example.test";
   State.phase = "camara";
+  State.hasCompletedReading = false;
   State.aiClient = {
     async ask() {
       const error = new Error("Sesión expirada");
@@ -211,14 +216,7 @@ test("la lectura enviada al modelo incluye dominio, pares y regla de posición i
   State.aiClient = {
     async ask(prompt, system, meta) {
       enviado = { prompt, system, meta };
-      return [
-        "### Diagnóstico Central",
-        "La Torre y El Sol marcan el centro de esta situación.",
-        "### Lo Oculto y el Entorno",
-        "La Sacerdotisa guarda lo que aún no se dice.",
-        "### Veredicto Final con Consejo Accionable",
-        "LECTURA GENERAL: la tendencia es ordenar antes de decidir."
-      ].join("\n");
+      return "Sobre tu trabajo, La Torre y El Sol sugieren que un cambio de etapa tiende a abrirse si nada cambia. Observa qué te frena y decide con calma: la decisión es tuya.";
     }
   };
 
@@ -236,11 +234,50 @@ test("la lectura enviada al modelo incluye dominio, pares y regla de posición i
   assert.ok(enviado, "el modelo debe recibir un prompt");
   assert.match(enviado.prompt, /DOMINIO DETECTADO/);
   assert.match(enviado.prompt, /PARES DE TRABAJO/);
+  assert.match(enviado.prompt, /SÍNTESIS BREVE/);
+  assert.match(enviado.prompt, /2 a 4 frases/);
+  assert.match(enviado.prompt, /lenguaje condicional/i);
+  assert.match(enviado.prompt, /la decisión es tuya/i);
   assert.match(enviado.prompt, /no la menciones/i);
-  assert.match(enviado.prompt, /LECTURA GENERAL/);
+  assert.doesNotMatch(enviado.prompt, /###\s*(?:Diagnóstico Central|Lo Oculto|Línea Temporal|Veredicto Final)/);
+  assert.doesNotMatch(enviado.prompt, /320-420 palabras/);
   assert.equal(enviado.meta.dominio, "trabajo");
   assert.match(enviado.meta.cartas, /PREGUNTA LITERAL/);
   // El contexto no debe exponer orientación; en el prompt solo aparece en la regla que la prohíbe.
   assert.ok(!/invertid/i.test(enviado.meta.cartas));
   assert.equal((enviado.prompt.match(/invertid/gi) || []).length, 1);
+  const lectura = State.lastReadingText || "";
+  assert.match(lectura, /La Torre y El Sol sugieren/);
+  assert.doesNotMatch(lectura, /###|Lectura General/i);
+});
+
+test("una síntesis inválida de la IA se reemplaza por el fallback local breve", async () => {
+  const { State, CONFIG } = window.__BRUJITA__;
+  CONFIG.ACCESS_API_URL = "";
+  State.phase = "camara";
+  State.hasCompletedReading = false;
+  State.validatedCode = "consultante";
+  State.aiClient = {
+    async ask() {
+      return "### Diagnóstico Central\nLa Torre invertida en la posición 1 dice que nunca vas a salir de esto.";
+    }
+  };
+
+  elements.get("user-question").value = "¿Debo dejar mi trabajo?";
+  const originalSetTimeout = globalThis.setTimeout;
+  const originalConsoleWarn = console.warn;
+  globalThis.setTimeout = cb => { cb(); return 0; };
+  console.warn = () => {};
+
+  try {
+    await elements.get("btn-draw").fire("click");
+  } finally {
+    globalThis.setTimeout = originalSetTimeout;
+    console.warn = originalConsoleWarn;
+  }
+
+  const lectura = State.lastReadingText || "";
+  assert.match(lectura, /¿Debo dejar mi trabajo\?/);
+  assert.match(lectura, /la decisión es tuya/i);
+  assert.doesNotMatch(lectura, /###|invertida|posici[oó]n 1|nunca vas a salir/i);
 });

@@ -3,11 +3,11 @@
  * Estados: UMBRAL → CÁMARA RITUAL → REVELACIÓN
  */
 
-import { extraerTiradaCruzCelta, generarResumenTirada, generarLecturaDemo, generarLecturaGeneral } from "./tarot-engine.js?v=3";
-import { construirPromptLectura, limpiarSalida, evaluarLectura, clasificarDominioLectura, construirFraseCarta } from "./reading-engine.js?v=5";
+import { extraerTiradaCruzCelta, generarResumenTirada } from "./tarot-engine.js?v=3";
+import { construirPromptLectura, limpiarSalida, evaluarSintesis, generarSintesisLocal, clasificarDominioLectura, construirFraseCarta } from "./reading-engine.js?v=6";
 import { createAIClient } from "./ai-client.js?v=3";
 import { Storage } from "./storage.js?v=3";
-import { humanizarTexto, evaluarHumanizacion, memoriaDesdeHistorialLocal } from "./memory-engine.js?v=1";
+import { humanizarTexto, evaluarHumanizacion, memoriaDesdeHistorialLocal } from "./memory-engine.js?v=2";
 import {
   renderAvatar,
   renderParchmentGrid,
@@ -778,35 +778,39 @@ async function solicitarLecturaIA(tirada, pregunta) {
 
   try {
     let respuesta;
-    const lecturaGeneral = generarLecturaGeneral(tirada, pregunta);
+    // Fallback local breve: 2-4 frases coherentes con la pasada carta por carta.
+    const sintesisLocal = generarSintesisLocal(tirada, pregunta);
     if (!State.aiClient || typeof State.aiClient.ask !== "function") {
-      respuesta = generarLecturaDemo(tirada, pregunta);
+      respuesta = sintesisLocal;
     } else {
-      respuesta = await State.aiClient.ask(userPrompt, null, {
-        pregunta,
-        cartas: contexto,
-        dominio: dominio.id,
-        cartasNombres: tirada.map(carta => carta.nombre).filter(Boolean),
-        horaLocal
-      });
-      // Red de seguridad: quitar cualquier mención a posición u orientación y pulir clichés
-      respuesta = humanizarTexto(limpiarSalida(respuesta), { memoria: memoriaLocal });
-      // Control de calidad: si falta lo esencial, se completa con la lectura local
-      const qa = evaluarLectura(respuesta, { pregunta, tirada });
-      if (!qa.ok) {
-        console.warn("Lectura incompleta; se completa con la local:", qa.graves);
-        respuesta = humanizarTexto([respuesta, lecturaGeneral].filter(Boolean).join("\n\n"), { memoria: memoriaLocal });
-      } else if (qa.avisos.length) {
-        console.warn("Avisos de la lectura:", qa.avisos);
+      try {
+        respuesta = await State.aiClient.ask(userPrompt, null, {
+          pregunta,
+          cartas: contexto,
+          dominio: dominio.id,
+          cartasNombres: tirada.map(carta => carta.nombre).filter(Boolean),
+          horaLocal
+        });
+        // Red de seguridad: quitar cualquier mención a posición u orientación y pulir clichés
+        respuesta = humanizarTexto(limpiarSalida(respuesta), { memoria: memoriaLocal });
+        // Control de calidad de la síntesis breve; si no cumple, fallback local.
+        const qa = evaluarSintesis(respuesta, { pregunta, tirada });
+        if (!qa.ok) {
+          console.warn("Síntesis inválida; se usa la síntesis local:", qa.graves);
+          respuesta = sintesisLocal;
+        } else if (qa.avisos.length) {
+          console.warn("Avisos de la síntesis:", qa.avisos);
+        }
+      } catch (err) {
+        // Sesión vencida/revocada: dejar que el flujo vuelva al umbral.
+        if (err && err.status === 401) throw err;
+        console.warn("IA no disponible; se usa la síntesis local:", err?.message || err);
+        respuesta = sintesisLocal;
       }
       const humanizacion = evaluarHumanizacion(respuesta, memoriaLocal);
       if (!humanizacion.ok) {
         console.warn("Avisos de humanización:", humanizacion.problemas);
       }
-    }
-    // Garantía final: nunca dejar sin lectura general
-    if (!respuesta || !/lectura general/i.test(respuesta)) {
-      respuesta = [respuesta, lecturaGeneral].filter(Boolean).join("\n\n");
     }
     State.lastReadingText = respuesta;
 

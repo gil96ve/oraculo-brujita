@@ -337,37 +337,28 @@ export function construirPromptLectura(tirada, pregunta, opciones = {}) {
     "PREGUNTA",
     `"${String(pregunta || "").trim()}"`,
     "",
-    "CONTEXTO DE LA TIRADA (úsalo como base; no lo repitas literalmente)",
+    "CONTEXTO DE LA TIRADA (uso interno; no lo repitas ni lo enumeres)",
     contexto,
     "",
-    "MÉTODO DE SÍNTESIS",
-    "1) Piensa primero por pares (1+2, 3+8, 4+6, 5+10, 7+9): cada par es una frase del relato.",
-    "2) Cada carta debe sonar dentro de la función de su posición, no como significado genérico.",
-    "3) Conecta cada idea con la pregunta literal: usa las palabras del consultante o parafrasea su situación concreta.",
-    "4) Cierra con una tendencia clara y una acción concreta para esta semana.",
+    "TAREA: SÍNTESIS BREVE (la pasada carta por carta YA se narró antes)",
+    "Devuelve SOLO una síntesis de 2 a 4 frases seguidas que:",
+    "1) Responda directamente la pregunta del consultante.",
+    "2) Conecte las cartas clave entre sí (núcleo 1+2, raíz/entorno 3+8, horizonte 6, desenlace 10) sin dar definiciones genéricas ni enumerar carta por carta.",
+    "3) Use lenguaje condicional y de tendencia: \"podría\", \"tiende a\", \"sugiere\", \"si nada cambia\". Nunca prometas ni sentencies.",
+    "4) Cierre devolviendo agencia: por ejemplo \"la decisión es tuya\" u \"observa y decide\".",
     "",
     "REGLAS OBLIGATORIAS",
     "- La posición y la orientación son información INTERNA: úsalas para interpretar, pero NUNCA las menciones, ni las numeres, ni digas \"invertida\" ni \"al derecho\".",
-    "- No leas las cartas como una lista: intégralas en frases que fluyan.",
-    "- No fatalismo: nada de \"va a pasar\", \"nunca\", \"siempre\". Habla de tendencia y posibilidad.",
-    "- Frases cortas (máximo 16 palabras): esta lectura se reproduce en voz alta.",
-    "- Sin emojis, sin hashtags, sin negritas. Solo los títulos ### indicados.",
+    "- No repitas la pasada carta por carta ni empieces enumerando cartas.",
+    "- No uses títulos ###, listas, viñetas, numeración ni negritas.",
+    "- No incluyas \"Lectura General\", no uses \"Frase para recordar\" y no añadas llamadas a la acción ni CTA.",
+    "- Nada de fatalismo ni certezas: evita \"nunca\", \"jamás\", \"siempre\", \"definitivamente\" y \"va a pasar\".",
     "- No des consejo médico, legal ni financiero; si el tema lo roza, sugiere apoyo profesional.",
-    "- Español neutro, tuteo, sin jerga esotérica innecesaria.",
+    "- Español neutro, tuteo, tono humano y frases cortas: esta síntesis se escucha en voz alta.",
+    "- Sin emojis, sin hashtags, sin negritas y sin markdown.",
     "",
     "FORMATO DE SALIDA",
-    "### Diagnóstico Central",
-    "(3-5 frases: qué pasa y qué lo frena, cruzando 1+2)",
-    "### Lo Oculto y el Entorno",
-    "(3-5 frases: causa de fondo y presión externa, cruzando 3+8)",
-    "### Línea Temporal (Pasado-Futuro)",
-    "(3-5 frases: qué se cierra y qué entra, cruzando 4+6)",
-    "### Veredicto Final con Consejo Accionable",
-    "LECTURA GENERAL: responde directamente la pregunta y di qué tendencia se abre si sigue el camino actual (tendencia, no sentencia).",
-    "Incluye una acción concreta en imperativo (ej.: \"Escribe lo que sientes y decide el martes\").",
-    "Cierra con una línea: Frase para recordar: ...",
-    "",
-    "Extensión total: 320-420 palabras. Responde solo con la lectura."
+    "Solo la síntesis dirigida al consultante: 2 a 4 frases seguidas, sin títulos ni listas. Responde únicamente con esa síntesis."
   ].join("\n");
 
   const memoria = opciones.memoria || crearMemoriaVacia();
@@ -420,36 +411,40 @@ export function limpiarSalida(texto = "") {
 }
 
 /**
- * Evalúa la respuesta del modelo antes de mostrarla.
- * "graves" obligan a completar con la lectura local; "avisos" solo informan.
+ * Evalúa una SÍNTESIS breve (2-4 frases) antes de mostrarla.
+ * No exige "Lectura General" ni un mínimo de nombres de carta: la pasada
+ * carta por carta ya se narró antes y la síntesis solo debe cerrar y responder.
+ * "graves" obligan a usar el fallback local breve; "avisos" solo informan.
  */
-export function evaluarLectura(texto, { pregunta = "", tirada = [] } = {}) {
+export function evaluarSintesis(texto, { pregunta = "", tirada = [] } = {}) {
   const limpio = String(texto || "").trim();
   const graves = [];
   const avisos = [];
 
   if (!limpio) graves.push("vacia");
-  if (!/lectura general/i.test(limpio)) graves.push("sin_lectura_general");
 
-  const nombres = (tirada || []).map(c => c.nombre).filter(Boolean);
-  const mencionadas = nombres.filter(nombre => limpio.includes(nombre));
-  if (nombres.length && mencionadas.length < Math.min(3, nombres.length)) {
-    graves.push("pocas_cartas");
-  }
-
-  if (/(?:invertid[ao]|al derecho|boca abajo|posici[oó]n\s*\d)/i.test(limpio)) {
+  if (/(?:invertid[ao]s?|al derecho|boca abajo|al rev[eé]s|posici[oó]n\s*(?:n[uú]mero\s*)?\d{1,2}|carta\s*(?:n[uú]mero\s*)?\d{1,2})/i.test(limpio)) {
     graves.push("menciona_posicion_u_orientacion");
   }
 
-  const palabras = limpio.split(/\s+/).filter(Boolean).length;
-  if (palabras < 120) avisos.push("corta");
-  if (palabras > 700) avisos.push("larga");
-  if (/\b(?:nunca|jam[aá]s|siempre va a|definitivamente va a|te va a pasar|no hay salida)\b/i.test(limpio)) {
-    avisos.push("determinista");
+  if (/\b(?:nunca|jam[aá]s|siempre va a|definitivamente|sin duda va a|te va a pasar|va a pasar|no hay salida|irreversible)\b/i.test(limpio)) {
+    graves.push("determinista");
   }
+
+  if (/###|\bfrase para recordar\b|\blectura general\b/i.test(limpio)) {
+    graves.push("formato_heredado");
+  }
+
+  const nombres = (tirada || []).map(c => c && c.nombre).filter(Boolean);
+  const mencionadas = nombres.filter(nombre => limpio.includes(nombre));
+
   if (/\b(?:podr[ií]as|deber[ií]as|ser[ií]a bueno)\b/i.test(limpio)) {
     avisos.push("consejo_vago");
   }
+
+  const palabras = limpio.split(/\s+/).filter(Boolean).length;
+  if (palabras < 20) avisos.push("corta");
+  if (palabras > 140) graves.push("larga");
 
   return {
     ok: graves.length === 0,
@@ -459,6 +454,42 @@ export function evaluarLectura(texto, { pregunta = "", tirada = [] } = {}) {
     palabras,
     pregunta: String(pregunta || "")
   };
+}
+
+/**
+ * Alias histórico: la lectura pedida por la app ya es una síntesis breve.
+ */
+export function evaluarLectura(texto, opciones = {}) {
+  return evaluarSintesis(texto, opciones);
+}
+
+/**
+ * Fallback local breve (2-4 frases) coherente con la pasada carta por carta:
+ * responde la pregunta, conecta cartas clave y cierra devolviendo agencia.
+ */
+export function generarSintesisLocal(tirada = [], pregunta = "") {
+  const lista = Array.isArray(tirada) ? tirada : [];
+  const porPos = (n) => lista.find(c => c && c.posicion && String(c.posicion).startsWith(`${n}.`)) || lista[n - 1];
+  const nombre = (c) => (c && c.nombre ? c.nombre : "una carta clave");
+  const sentido = (c) => {
+    const s = String(c && c.significado ? c.significado : "un cambio de fondo").trim().replace(/[.]+$/, "");
+    return s ? s.charAt(0).toLowerCase() + s.slice(1) : "un cambio de fondo";
+  };
+  const preguntaLimpia = String(pregunta || "").trim();
+  const inicio = preguntaLimpia ? `Sobre "${preguntaLimpia}", ` : "";
+  const presente = porPos(1);
+  const desafio = porPos(2);
+  const raiz = porPos(3);
+  const futuro = porPos(6);
+  const entorno = porPos(8);
+  const desenlace = porPos(10);
+
+  return [
+    `${inicio}${nombre(presente)} sugiere que ${sentido(presente)}, mientras ${nombre(desafio)} marca la tensión que tiende a frenar el paso.`,
+    `En la base, ${nombre(raiz)} y ${nombre(entorno)} conectan lo que sostiene el asunto con la presión del entorno.`,
+    `Hacia adelante, ${nombre(futuro)} tiende a mover el panorama y ${nombre(desenlace)} apunta a ${sentido(desenlace)} si nada cambia.`,
+    "Tómalo como una tendencia para observar, no como una sentencia: la decisión es tuya."
+  ].join(" ");
 }
 
 /**

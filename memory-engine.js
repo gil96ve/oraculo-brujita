@@ -428,10 +428,10 @@ export function construirGuiaEstilo({ variables = {}, dominio = "general", memor
     "- Ritmo humano: mezcla frases cortas (5-8 palabras) con alguna más larga; cambia el inicio de los párrafos; evita tres frases seguidas con la misma estructura.",
     "- Prohibido sonar a plantilla: nada de \"en conclusión\", \"en resumen\", \"es importante destacar/señalar\", \"en el mundo actual\", \"como IA\", \"no dudes en\" ni \"estoy aquí para ayudarte\".",
     "- Usa imágenes concretas y cotidianas; no rellenes con adjetivos genéricos ni frases de horóscopo.",
-    "- No uses listas, viñetas ni numeración; solo los títulos ### del formato pedido.",
+    "- No uses listas, viñetas, numeración ni markdown; escribe solo texto limpio, sin títulos ###.",
     "- Reconoce la emoción sin dramatizar y devuelve agencia: una idea por frase, sin sermones.",
     "- No inventes datos personales que no estén en la pregunta o en la memoria; si no sabes algo, no lo finjas.",
-    "- Conecta cada carta con la pregunta y con otra carta; nunca leas cartas aisladas.",
+    "- Conecta las cartas clave entre sí y con la pregunta; no enumeres definiciones sueltas ni repitas la pasada carta por carta.",
     `- ${INDICACIONES_DOMINIO[dominioClave]}`
   ];
   if (climaClave) lineas.push(`- Clima de la pregunta: ${climaClave}. ${INDICACIONES_CLIMA[climaClave]}`);
@@ -439,7 +439,7 @@ export function construirGuiaEstilo({ variables = {}, dominio = "general", memor
   if (vars.temaRecurrente) lineas.push("- Es un tema recurrente para esta persona: no repitas el enfoque anterior; profundiza un ángulo nuevo.");
   if (vars.feedbackPrevio === "no_util") lineas.push("- La lectura anterior no le sirvió: cambia la estructura, el tono y el consejo; evita repetir frases o cierres.");
   if (vars.esRetorno) lineas.push("- Es una persona que vuelve: puedes reconocer la continuidad con naturalidad, sin recitar su historial.");
-  lineas.push("- Extensión equilibrada: desarrolla cada bloque con sustancia, sin paja. Termina con la LECTURA GENERAL y una acción concreta.");
+  lineas.push("- Extensión equilibrada: síntesis breve de 2 a 4 frases, sin paja. Cierra devolviendo agencia (por ejemplo, \"la decisión es tuya\"), sin títulos ni CTA.");
 
   return {
     variantIndex: varianteIndex,
@@ -706,7 +706,6 @@ export function evaluarHumanizacion(texto, memoria = null) {
   const limpio = String(texto || "");
   const problemas = [];
   if (!limpio.trim()) problemas.push("texto vacío");
-  if (!/lectura general/i.test(limpio)) problemas.push("falta lectura general");
 
   const clichés = [];
   for (const patron of CLAUSULAS_ROBOTICAS) {

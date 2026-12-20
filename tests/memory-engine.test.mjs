@@ -226,7 +226,8 @@ test("humanizarTexto elimina clichés, duplicados y conserva títulos ###", () =
 
 test("evaluarHumanizacion detecta clichés, repeticiones y frases calcadas de lecturas previas", () => {
   assert.equal(evaluarHumanizacion("").ok, false);
-  assert.equal(evaluarHumanizacion("Texto sin cierre.").ok, false);
+  // Una síntesis breve sin "Lectura General" es válida en el contrato nuevo
+  assert.equal(evaluarHumanizacion("La Torre sugiere que algo se rompe para que la verdad salga hoy.").ok, true);
   const resultado = evaluarHumanizacion("### Lectura General\nEn conclusión, es importante destacar que todo va a salir bien.");
   assert.equal(resultado.ok, false);
   assert.ok(resultado.problemas.some(p => /clichés/i.test(p)));

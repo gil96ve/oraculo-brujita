@@ -92,28 +92,32 @@ test("demo=1 entra a la camara sin validar codigo", () => {
   assert.equal(elements.get("ritual-workspace").hidden, false);
 });
 
-test("failed reading does not leave a previous reading copyable", async () => {
+test("failed AI reading falls back to brief local synthesis without keeping the previous reading", async () => {
   stored.set("tarot_last_reading", "Lectura anterior");
   elements.get("user-question").value = "¿Qué viene después?";
+  window.__BRUJITA__.State.hasCompletedReading = false;
   window.__BRUJITA__.State.aiClient = {
     async ask() {
       throw new Error("Ollama no disponible");
     }
   };
   const originalSetTimeout = globalThis.setTimeout;
-  const originalConsoleError = console.error;
+  const originalConsoleWarn = console.warn;
   globalThis.setTimeout = cb => { cb(); return 0; };
-  console.error = () => {};
+  console.warn = () => {};
 
   try {
     await elements.get("btn-draw").fire("click");
   } finally {
     globalThis.setTimeout = originalSetTimeout;
-    console.error = originalConsoleError;
+    console.warn = originalConsoleWarn;
   }
 
-  assert.equal(stored.get("tarot_last_reading"), "");
-  assert.equal(elements.get("btn-copy").classList.contains("hidden"), true);
+  const lectura = window.__BRUJITA__.State.lastReadingText || "";
+  assert.match(lectura, /¿Qué viene después\?/);
+  assert.match(lectura, /la decisión es tuya/i);
+  assert.doesNotMatch(lectura, /###|lectura general|frase para recordar/i);
+  assert.notEqual(lectura, "Lectura anterior");
 });
 
 test("valid access code is checked by the configured server", async () => {
@@ -180,6 +184,7 @@ test("expired access returns the user to the code-entry gate", async () => {
   // Aislar estado: los tests anteriores pudieron mutar CONFIG
   CONFIG.ACCESS_API_URL = "https://access.example.test";
   State.phase = "camara";
+  State.hasCompletedReading = false;
   State.aiClient = {
     async ask() {
       const error = new Error("Sesión expirada");
@@ -232,19 +237,25 @@ test("generarLecturaGeneral responde la pregunta e incluye cartas clave", () => 
 });
 
 
-test("modo demo sin IA produce lectura de demostracion", async () => {
-  window.__BRUJITA__.State.aiClient = null;
+test("modo demo sin IA produce una síntesis local breve", async () => {
+  const { State } = window.__BRUJITA__;
+  State.phase = "camara";
+  State.hasCompletedReading = false;
+  State.validatedCode = "demo";
+  State.aiClient = null;
   elements.get("user-question").value = "¿Qué viene después?";
   const originalSetTimeout = globalThis.setTimeout;
-  const originalConsoleError = console.error;
+  const originalConsoleWarn = console.warn;
   globalThis.setTimeout = callback => { callback(); return 0; };
-  console.error = () => {};
+  console.warn = () => {};
   try {
     await elements.get("btn-draw").fire("click");
   } finally {
     globalThis.setTimeout = originalSetTimeout;
-    console.error = originalConsoleError;
+    console.warn = originalConsoleWarn;
   }
-  assert.match(window.__BRUJITA__.State.lastReadingText, /LECTURA DE DEMOSTRACIÓN/);
-  assert.match(window.__BRUJITA__.State.lastReadingText, /¿Qué viene después\?/);
+  const lectura = State.lastReadingText || "";
+  assert.match(lectura, /¿Qué viene después\?/);
+  assert.match(lectura, /la decisión es tuya/i);
+  assert.doesNotMatch(lectura, /###|lectura general|frase para recordar|LECTURA DE DEMOSTRACIÓN/i);
 });

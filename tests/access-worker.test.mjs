@@ -347,3 +347,50 @@ test("worker guarda feedback autenticado y ajusta la siguiente lectura", async (
     mock.restore();
   }
 });
+
+test("worker envía un system prompt de síntesis breve alineado con la web", async () => {
+  const env = createEnv();
+  const token = await unlockTestToken(env);
+  const mock = mockUpstream(() => ({
+    ok: true,
+    async json() {
+      return {
+        choices: [{
+          message: {
+            content: "La Torre y el Sol sugieren que el cambio tiende a abrirse si nada cambia. La decisión es tuya."
+          }
+        }]
+      };
+    }
+  }));
+  try {
+    const response = await handleRequest(new Request("https://api.example.test/reading", {
+      method: "POST",
+      headers: {
+        Origin: "https://site.example.test",
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${token}`
+      },
+      body: JSON.stringify({
+        prompt: "Pregunta: ¿Y ahora?",
+        pregunta: "¿Y ahora?",
+        dominio: "general",
+        cartasNombres: ["La Torre", "El Sol"]
+      })
+    }), env);
+    assert.equal(response.status, 200);
+    const system = mock.requests[0].body.messages[0].content;
+    assert.match(system, /SÍNTESIS BREVE/);
+    assert.match(system, /2 a 4 frases/);
+    assert.match(system, /lenguaje condicional/i);
+    assert.match(system, /la decisión es tuya/i);
+    assert.match(system, /No repitas la pasada carta por carta/i);
+    assert.doesNotMatch(system, /###\s*(?:Diagnóstico Central|Lo Oculto|Línea Temporal|Veredicto Final)/);
+    assert.doesNotMatch(system, /Frase para recordar:/);
+    const user = mock.requests[0].body.messages[1].content;
+    assert.match(user, /VARIABLES DE ESTA SESIÓN/);
+    assert.match(user, /GUÍA DE VOZ/);
+  } finally {
+    mock.restore();
+  }
+});

@@ -152,6 +152,7 @@
     opacity: 0;
     transform: translateY(40px);
     transition: opacity 600ms var(--ease), transform 600ms var(--ease);
+    filter: drop-shadow(0 26px 50px rgba(0, 0, 0, 0.75));
   }
 
   body[data-etapa="barajando"] .slot,
@@ -189,7 +190,6 @@
     transform-style: preserve-3d;
     transition: transform 700ms var(--ease);
     cursor: default;
-    filter: drop-shadow(0 26px 50px rgba(0, 0, 0, 0.75));
   }
 
   /* Giro 3D de la carta al revelarse */
@@ -890,6 +890,7 @@ function aplicarEstado(estado) {
   const ronda = estado.ronda ?? null;
   const nuevaRonda = ronda !== null && ronda !== ultimaRonda;
   const cartaActual = typeof estado.carta_actual === "number" ? estado.carta_actual : -1;
+  const entrandoEnRevelado = ultimaEtapa !== etapa;
 
   document.body.dataset.etapa = etapa;
 

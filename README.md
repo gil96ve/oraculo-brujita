@@ -122,6 +122,12 @@ Al terminar escribe/actualiza `.env` y, si no usas `--sin-web`, parchea `app.js`
 - **En OBS:** Fuente → Navegador → Archivo local `overlay_live.html`, ancho 1080, alto 1920. El bot actualiza `overlay_state.json` y la escena cambia sola.
 - `?comando=!tarot` cambia el comando que se muestra en reposo; `?estado=ruta.json` apunta a otro archivo de estado.
 - Si el navegador bloquea `fetch()` con `file://`, sirve la carpeta con `python -m http.server 8000` y usa `http://localhost:8000/overlay_live.html` como URL en OBS.
+- **Cómo hacerlo visible en TikTok LIVE Studio (PC):**
+  1. En la carpeta del proyecto ejecuta `python -m http.server 8000` y deja esa ventana abierta.
+  2. En OBS: Configuración → Video → 1080×1920 (vertical); Fuentes → `+` → **Navegador**; URL `http://localhost:8000/overlay_live.html`; ancho 1080, alto 1920; fondo transparente. Añade también **Captura de audio del escritorio** para que el directo reciba la voz del bot.
+  3. Comprueba en OBS que se ve la pantalla de reposo («El oráculo ya está aquí»). Luego pulsa **Iniciar cámara virtual**.
+  4. En TikTok LIVE Studio: añade una fuente **Cámara** → elige **OBS Virtual Camera**. Si tu versión tiene fuente **Navegador**, puedes usar directamente `http://localhost:8000/overlay_live.html` (1080×1920) sin OBS.
+  5. Inicia el directo en TikTok LIVE Studio y después ejecuta `python -u live_tarot_bot.py`. El bot no inyecta video en TikTok por sí solo: necesita que este overlay esté capturado como fuente en el software del directo.
 
 ### Clips para publicar (highlights)
 

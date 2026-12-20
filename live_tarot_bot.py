@@ -42,6 +42,15 @@ try:
 except Exception:
     ConnectEvent = CommentEvent = GiftEvent = object
 
+try:
+    from TikTokLive.client.errors import UserOfflineError, UserNotFoundError
+except Exception:
+    class UserOfflineError(Exception):
+        pass
+
+    class UserNotFoundError(Exception):
+        pass
+
 
 def _evento_opcional(nombre: str):
     try:
@@ -1624,9 +1633,22 @@ def ejecutar_cliente_con_reintentos() -> None:
             print("[CONEXION] El cliente finalizó su ejecución (directo terminado).")
             escribir_estado_conexion("offline", "El directo terminó")
             return
+        except UserOfflineError:
+            print(f"[CONEXION] @{TIKTOK_USERNAME.lstrip('@')} no está transmitiendo en directo ahora mismo.")
+            escribir_estado_conexion("offline", "El usuario no está en directo ahora mismo; reintentando...")
+        except UserNotFoundError:
+            print(f"[CONEXION] No se encontró la cuenta @{TIKTOK_USERNAME}. Revisa TIKTOK_USERNAME en .env.")
+            escribir_estado_conexion("offline", "Cuenta de TikTok no encontrada. Revisa TIKTOK_USERNAME.")
+            return
         except Exception as exc:
             print(f"[CONEXION] Error de conexión: {exc}")
-    escribir_estado_conexion("offline", "No se pudo conectar. Revisa TIKTOK_USERNAME y tu red.")
+    if TIKTOK_USERNAME:
+        escribir_estado_conexion(
+            "offline",
+            "No se pudo conectar: el usuario no estaba en directo o falló la red. Revisa TIKTOK_USERNAME y reintenta.",
+        )
+    else:
+        escribir_estado_conexion("offline", "No se pudo conectar. Revisa TIKTOK_USERNAME y tu red.")
 
 
 def main():

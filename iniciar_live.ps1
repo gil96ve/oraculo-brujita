@@ -130,7 +130,16 @@ function Get-PidFileInfo {
         if (-not [int]::TryParse([string]$obj.pid, [ref]$p)) { return $null }
         $l = 0
         try { [void][int]::TryParse([string]$obj.lanzador, [ref]$l) } catch { $l = 0 }
-        return [pscustomobject]@{ Pid = $p; Lanzador = $l }
+        $raizGuardada = ''
+        try { if ($null -ne $obj.raiz) { $raizGuardada = [string]$obj.raiz } } catch { $raizGuardada = '' }
+        $inicioGuardado = $null
+        try {
+            $txtInicio = [string]$obj.inicio
+            if (-not [string]::IsNullOrWhiteSpace($txtInicio)) {
+                $inicioGuardado = [datetime]::ParseExact($txtInicio, 's', [System.Globalization.CultureInfo]::InvariantCulture)
+            }
+        } catch { $inicioGuardado = $null }
+        return [pscustomobject]@{ Pid = $p; Lanzador = $l; Raiz = $raizGuardada; Inicio = $inicioGuardado }
     } catch {
         return $null
     }
@@ -261,6 +270,26 @@ function Stop-ServidorLocal {
     $info = Get-PidFileInfo
 
     if ($null -ne $info) {
+        # Verificar que el archivo de PID corresponde a esta carpeta antes de tocar nada.
+        $mismaRaiz = $false
+        if (-not [string]::IsNullOrWhiteSpace($info.Raiz)) {
+            try {
+                $rGuardada = [System.IO.Path]::GetFullPath($info.Raiz).TrimEnd([char]'\')
+                $rActual = [System.IO.Path]::GetFullPath($Raiz).TrimEnd([char]'\')
+                $mismaRaiz = [string]::Equals($rGuardada, $rActual, [System.StringComparison]::OrdinalIgnoreCase)
+            } catch { $mismaRaiz = $false }
+        }
+        if (-not $mismaRaiz) {
+            Write-Host "El archivo de PID no tiene raiz registrada o pertenece a otra carpeta ($($info.Raiz)); no se detiene ningun proceso ni se toca el archivo." -ForegroundColor Yellow
+            return $false
+        }
+        # Sin fecha de inicio no se puede verificar que el PID sea el servidor de esta carpeta:
+        # no se mata ni se borra el archivo (fail-safe).
+        if ($null -eq $info.Inicio) {
+            Write-Host "El archivo de PID no tiene fecha de inicio; no se detiene ningun proceso ni se toca el archivo." -ForegroundColor Yellow
+            return $false
+        }
+
         $ids = @($info.Pid)
         if ($info.Lanzador -gt 0 -and $info.Lanzador -ne $info.Pid) { $ids += $info.Lanzador }
 
@@ -268,7 +297,15 @@ function Stop-ServidorLocal {
         foreach ($id in $ids) {
             $proc = Get-Process -Id $id -ErrorAction SilentlyContinue
             if ($null -eq $proc) { continue }
-            if (Test-EsServidorOverlay -ProcessId $id) {
+            # Evitar matar un proceso ajeno si el PID fue reutilizado tras quedar obsoleto el archivo.
+            $mismoInicio = $false
+            if ($null -ne $info.Inicio) {
+                try {
+                    $seg = ($proc.StartTime - $info.Inicio).TotalSeconds
+                    $mismoInicio = ($seg -le 2 -and $seg -ge -60)
+                } catch { $mismoInicio = $false }
+            }
+            if ($mismoInicio -and (Test-EsServidorOverlay -ProcessId $id)) {
                 $algunoValido = $true
                 try {
                     Stop-Process -Id $id -Force -ErrorAction Stop

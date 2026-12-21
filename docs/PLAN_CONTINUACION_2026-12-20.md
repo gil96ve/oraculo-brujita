@@ -59,10 +59,10 @@ Usar subagentes para tareas independientes; el orquestador (esta sesión) mantie
 | Tarea | Subagente recomendado | Modelo sugerido | Entregable |
 |---|---|---|---|
 | Alinear prompt del Worker / lógica de síntesis | Frontend Developer + API Tester | `opencode/deepseek-v4.1-flash-free` (effort high) | Cambio + tests |
-| Overlay progresivo / UI 9:16 | UI Designer | `opencode/muse-ember-1.1-free` (high) | Overlay pulido |
+| Overlay progresivo / UI 9:16 | UI Designer | `opencode/deepseek-v4.1-flash-free` (high) | Overlay pulido |
 | Tests E2E web/overlay | Test Automation Engineer | `opencode/deepseek-v4.1-flash-free` | Suite E2E |
 | Smoke y contratos del Worker | API Tester | `opencode/deepseek-v4.1-flash-free` | Reporte de endpoints |
-| Seguridad (secretos, auth, inyección) | Application Security Engineer | `opencode/muse-ember-1.1-free` (high) | Checklist y fixes |
+| Seguridad (secretos, auth, inyección) | Application Security Engineer | `opencode/deepseek-v4.1-flash-free` (high) | Checklist y fixes |
 | Copy TikTok / landing | Content Creator | `opencode/flint-v1.1-free` | Guiones y textos |
 | Revisión visual con capturas | UI Designer / Frontend Developer | `opencode/nemotron-3.5-super-vl-free` | Feedback visual |
 

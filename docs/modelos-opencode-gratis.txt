@@ -1,5 +1,5 @@
 MODELOS OPENCODE (provider: opencode / OpenCode API) - consulta en vivo
-Fecha de consulta: 2026-12-18
+Fecha de consulta: 2026-12-18 (revisado 2026-12-21: siguen los mismos 10 modelos gratuitos)
 Fuente: tools.opencode.models({provider:"opencode", type:"chat", all:true}) en esta sesión.
 Nota sobre "duración": la API de modelos devuelve costo (USD por millón de tokens) y estado, pero NO expone duración/ventana de uso gratuito ni cuota temporal por modelo. Todos los modelos listados abajo aparecen con costo $0 (input/output/cache). El límite real de uso puede depender de la cuota/plataforma de OpenCode (p. ej. el sistema puede mostrar "Free usage limit reached"), pero esa duración/cuota no viene en la metadata del modelo.
 
@@ -21,3 +21,16 @@ Resumen:
 - Gratuitos por costo ( $0 ): 10/10
 - Con "Free" en el nombre: 9/10 (Big Pickle no lo lleva, pero su costo reportado es $0)
 - Duración del uso gratis: NO disponible en la metadata de la API. Para límites/cuotas vigentes revisar el plan/cuenta de OpenCode o la documentación oficial (https://opencode.ai/docs/).
+
+Matriz de delegación (regla en AGENTS.md, verificada 2026-12-21):
+- Mecánico / docs / textos -> opencode/flint-v1.1-free (effort bajo)
+- Moderado / bug localizado / tests / scripts -> opencode/deepseek-v4.1-flash-free (effort high) [por defecto]
+- Complejo / arquitectura / revisión profunda -> opencode/deepseek-v4.1-flash-free (effort high o max)
+- Segunda opinión / revisión cruzada -> opencode/subq-savant-1.4-free (beta, effort high)
+- Visión / capturas / UI -> opencode/nemotron-3.5-super-vl-free (effort high); reintentar 1 vez si falla el endpoint
+- Reserva por cuota/endpoint caído -> hy4-flash-free, big-pickle, iceman-free, mimo-v2.6-flash-free, nemotron-3.5-lightning-free
+- Clasificación -> opencode/jev-1.13-free (tipo decision)
+- Imagen $0 -> muse-image-2.0, seedream-5.5, grok-imagine-image-2.0
+- Vídeo $0 -> seedance-2.5-flash, seedance-2.5, veo-3.1, veo-3.1-fast, grok-imagine-video-1.5, grok-imagine-video-1.5-lite, minimax-h3, minimax-h3-lite, minimax-h3-highspeed
+- Prohibido como primario: opencode/muse-ember-1.1-free -> "This model is not available in your country" (probado 2026-12-21).
+- Disponibilidad probada 2026-12-21: deepseek-v4.1-flash-free, flint-v1.1-free, subq-savant-1.4-free (beta), hy4-flash-free y big-pickle responden.

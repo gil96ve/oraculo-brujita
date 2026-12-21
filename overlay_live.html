@@ -883,6 +883,19 @@ function escribirTexto(texto, duracionObjetivo = 9000, opciones = {}) {
 let ultimaRonda = null;
 let ultimaEtapa = null;
 let ultimaCartaActual = -1;
+let temporizadorTexto = null;
+
+// Programa el texto de "leyendo" cancelando el anterior y descartándolo si para
+// cuando dispara la etapa o la ronda ya cambiaron (p. ej. llegó "fin" antes).
+function programarTexto(texto, retardo) {
+  if (temporizadorTexto) clearTimeout(temporizadorTexto);
+  const rondaEsperada = ultimaRonda;
+  temporizadorTexto = setTimeout(() => {
+    temporizadorTexto = null;
+    if (ultimaEtapa !== "leyendo" || ultimaRonda !== rondaEsperada) return;
+    escribirTexto(texto);
+  }, retardo);
+}
 
 function aplicarEstado(estado) {
   pintarExtras(estado);
@@ -928,13 +941,13 @@ function aplicarEstado(estado) {
     
     // Escribir texto cuando entramos en "leyendo" o avanza carta_actual
     if (etapa === "leyendo") {
-      setTimeout(() => escribirTexto(estado.lectura), 300);
+      programarTexto(estado.lectura, 300);
     }
   } else if (revelado && (entrandoEnRevelado || nuevaRonda)) {
     // Fallback: revelar todas si no hay carta_actual (compatibilidad)
     revelarCartas();
     if (etapa === "leyendo") {
-      setTimeout(() => escribirTexto(estado.lectura), 900);
+      programarTexto(estado.lectura, 900);
     }
   }
 

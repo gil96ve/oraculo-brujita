@@ -81,9 +81,7 @@ async function main() {
     pregunta: "¿Y ahora qué hago con esa persona?",
     prompt: "Profundiza en la misma situación sin repetir el consejo anterior."
   }, token);
-  const texto2 = typeof lectura2.data.reading === "string" ? lectura2.data.reading : "";
-  ok("lectura 2", lectura2.status === 200 && texto2.length > 80, `status=${lectura2.status}, chars=${texto2.length}`);
-  ok("lecturas distintas", texto1 !== texto2, texto1 === texto2 ? "idénticas" : "distintas");
+  ok("segunda lectura rechazada", lectura2.status === 401, `status=${lectura2.status}`);
 
   const feedback = await post("/feedback", { util: true, nota: "Smoke automatizado" }, token);
   ok("feedback", feedback.status === 200 && feedback.data.ok === true, `status=${feedback.status}`);

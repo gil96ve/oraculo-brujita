@@ -281,3 +281,15 @@ test("una síntesis inválida de la IA se reemplaza por el fallback local breve"
   assert.match(lectura, /la decisión es tuya/i);
   assert.doesNotMatch(lectura, /###|invertida|posici[oó]n 1|nunca vas a salir/i);
 });
+
+test("al volver al inicio se eliminan la sesión y la última lectura", async () => {
+  sessionStored.set("tarot_access_token", "token-a-consumir");
+  stored.set("tarot_last_reading", "lectura anterior");
+  stored.set("tarot_last_question", "¿qué viene?");
+
+  await elements.get("btn-new-reading").fire("click");
+
+  assert.equal(sessionStored.has("tarot_access_token"), false);
+  assert.equal(stored.has("tarot_last_reading"), false);
+  assert.equal(stored.get("tarot_last_question"), "");
+});

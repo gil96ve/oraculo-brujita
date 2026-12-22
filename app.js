@@ -682,7 +682,7 @@ async function handleDrawCards() {
     State.feedbackToken = (State.lastReadingFromWorker && (State.accessToken || Storage.getAccessToken())) || null;
     State.validatedCode = null;
     State.accessToken = null;
-    try { Storage.clearAccessToken(); Storage.clearSession(); } catch {}
+    try { Storage.clearSession(); } catch {}
     if (DOM.btnNewReading) DOM.btnNewReading.textContent = "Volver al inicio";
     const autoReturnMs = (CONFIG.AUTO_RETURN_SEG || 45) * 1000;
     setTimeout(() => {
@@ -911,7 +911,7 @@ function handleNewReading() {
   State.feedbackToken = null;
   State.feedbackSent = false;
   State.hasCompletedReading = false;
-  try { Storage.clearAccessToken(); Storage.clearSession(); } catch {}
+  try { Storage.clearSession(); } catch {}
   Storage.setLastQuestion(""); // no restaurar la pregunta de una consulta ya consumida
 
   DOM.revelationChamber.classList.add("hidden");

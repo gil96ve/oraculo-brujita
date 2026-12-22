@@ -254,7 +254,8 @@ async function solicitarOpenRouter(env, model, systemPrompt, userPrompt, timeout
 async function createReading(request, env, origin) {
   requireConfiguration(env, ["ACCESS_CODES", "ACCESS_TOKEN_SECRET", "OPENROUTER_API_KEY", "OPENROUTER_MODEL"]);
   const claims = await verifyToken(bearerToken(request), env.ACCESS_TOKEN_SECRET);
-  if (!claims || !(await getActiveCode(env, claims.sub))) {
+  const codeRecord = claims ? await getActiveCode(env, claims.sub) : null;
+  if (!claims || !codeRecord) {
     return json({ error: "Sesión inválida o vencida. Valida tu código de nuevo." }, 401, origin, env);
   }
 
@@ -326,13 +327,20 @@ async function createReading(request, env, origin) {
     }
   }
 
+  await env.ACCESS_CODES.put(codeKey(claims.sub), JSON.stringify({
+    ...codeRecord,
+    active: false,
+    consumedAt: new Date().toISOString()
+  }));
+
   return json({ reading: lecturaHumana }, 200, origin, env);
 }
 
 async function saveFeedback(request, env, origin) {
   requireConfiguration(env, ["ACCESS_CODES", "ACCESS_TOKEN_SECRET"]);
   const claims = await verifyToken(bearerToken(request), env.ACCESS_TOKEN_SECRET);
-  if (!claims || !(await getActiveCode(env, claims.sub))) {
+  const codeRecord = claims ? await getCodeRecord(env, claims.sub) : null;
+  if (!claims || !codeRecord || (codeRecord.active !== true && !codeRecord.consumedAt)) {
     return json({ error: "Sesión inválida o vencida. Valida tu código de nuevo." }, 401, origin, env);
   }
   const body = await readJson(request);
@@ -365,15 +373,20 @@ async function readJson(request) {
   }
 }
 
-async function getActiveCode(env, codeHash) {
+async function getCodeRecord(env, codeHash) {
   const value = await env.ACCESS_CODES.get(codeKey(codeHash));
   if (!value) return null;
   try {
     const record = JSON.parse(value);
-    return record.active === true ? record : null;
+    return record && typeof record === "object" ? record : null;
   } catch {
     return null;
   }
+}
+
+async function getActiveCode(env, codeHash) {
+  const record = await getCodeRecord(env, codeHash);
+  return record?.active === true ? record : null;
 }
 
 function isAdmin(request, env) {

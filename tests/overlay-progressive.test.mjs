@@ -184,6 +184,35 @@ test("el overlay revela las cartas en secuencia según carta_actual y completa e
   assert.equal(getElementById("voz-texto").textContent, "Lectura completa de cierre. La decisión es tuya.");
 });
 
+test("la primera carta progresiva recibe el zoom de entrada", async () => {
+  const { context, getElementById } = await cargarOverlay();
+  const cartas = cartasDeTirada();
+
+  context.aplicarEstado({
+    ronda: 55,
+    etapa: "barajando",
+    usuario: "Luna",
+    pregunta: "¿Volverá mi ex?",
+    cartas,
+    lectura: ""
+  });
+  context.aplicarEstado({
+    ronda: 55,
+    etapa: "leyendo",
+    usuario: "Luna",
+    pregunta: "¿Volverá mi ex?",
+    cartas,
+    lectura: "",
+    carta_actual: 0
+  });
+
+  assert.equal(
+    getElementById("mesa").children[0].classList.contains("entrada"),
+    true,
+    "la primera carta revelada progresivamente debe activar entrada-zoom"
+  );
+});
+
 test("en fin se revelan todas las cartas aunque el overlay no haya visto los pasos intermedios", async () => {
   const { context, body, getElementById, flush, dots } = await cargarOverlay();
   const cartas = cartasDeTirada();

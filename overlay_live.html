@@ -26,6 +26,13 @@
     --font-display: "Cinzel", Georgia, serif;
     --font-ui: "DM Sans", system-ui, sans-serif;
     --ease: cubic-bezier(0.16, 1, 0.3, 1);
+
+    /* Zonas seguras TikTok LIVE 9:16 (lienzo 1080x1920):
+       cabecera superior, barra de comentario/regalo inferior y laterales.
+       Todo el contenido en flujo vive dentro de estas bandas. */
+    --safe-top: 150px;
+    --safe-bottom: 300px;
+    --safe-x: 64px;
   }
 
   * { box-sizing: border-box; }
@@ -46,7 +53,9 @@
       linear-gradient(180deg, #120B18 0%, #0A060C 55%, #060409 100%);
   }
 
-  /* Escenario fijo 1080x1920, escalado para encajar en cualquier lienzo */
+  /* Escenario fijo 1080x1920, escalado para encajar en cualquier lienzo.
+     El padding son las safe areas de TikTok LIVE: nada queda bajo la
+     cabecera del directo ni bajo la barra de comentarios/regalos. */
   #scene {
     position: absolute;
     top: 0;
@@ -56,7 +65,7 @@
     transform-origin: top left;
     display: flex;
     flex-direction: column;
-    padding: 70px 64px 90px;
+    padding: var(--safe-top) var(--safe-x) var(--safe-bottom);
     color: #EFE6F5;
     font-family: var(--font-ui);
   }
@@ -72,7 +81,7 @@
 
   .brand-title {
     font-family: var(--font-display);
-    font-size: 44px;
+    font-size: 38px;
     letter-spacing: 0.14em;
     text-transform: uppercase;
     color: var(--gold-pale);
@@ -84,7 +93,8 @@
     font-size: 22px;
     letter-spacing: 0.30em;
     text-transform: uppercase;
-    color: rgba(184, 179, 199, 0.75);
+    color: #CFC8DC;
+    text-shadow: 0 2px 12px rgba(0, 0, 0, 0.9);
   }
 
   .rule {
@@ -97,9 +107,10 @@
   /* ---------- Bloque de la consulta ---------- */
   .consulta {
     flex: 0 0 auto;
-    margin-top: 46px;
+    margin-top: 40px;
     text-align: center;
     min-height: 150px;
+    max-width: 100%;
     opacity: 0;
     transform: translateY(-10px);
     transition: opacity 500ms var(--ease), transform 500ms var(--ease);
@@ -113,24 +124,40 @@
     transform: translateY(0);
   }
 
+  /* Una sola línea: un nick largo se recorta con puntos suspensivos,
+     nunca empuja la pregunta hacia abajo. */
   .consulta-quien {
     font-size: 26px;
     letter-spacing: 0.12em;
     text-transform: uppercase;
     color: var(--rose);
     margin: 0 0 12px;
-    text-shadow: 0 0 18px rgba(212, 122, 158, 0.45);
+    text-shadow: 0 0 18px rgba(212, 122, 158, 0.45), 0 2px 10px rgba(0, 0, 0, 0.9);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
 
+  /* Máximo 3 líneas: una pregunta kilométrica se cierra con puntos
+     suspensivos en vez de desbordar la escena. */
   .consulta-pregunta {
     font-family: var(--font-display);
     font-size: 34px;
     line-height: 1.35;
     margin: 0 auto;
     max-width: 900px;
+    max-height: 4.05em;
+    overflow: hidden;
+    overflow-wrap: anywhere;
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 3;
     color: #F2EAF8;
-    text-shadow: 0 3px 20px rgba(0, 0, 0, 0.95);
+    text-shadow: 0 3px 20px rgba(0, 0, 0, 0.95), 0 1px 6px rgba(0, 0, 0, 0.9);
   }
+
+  .consulta-pregunta.larga { font-size: 30px; }
+  .consulta-pregunta.muy-larga { font-size: 26px; }
 
   /* ---------- Mesa: tres cartas ---------- */
   .mesa {
@@ -138,17 +165,18 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    gap: 26px;
+    gap: 20px;
+    padding: 0 32px;
     perspective: 1800px;
     perspective-origin: 50% 40%;
   }
 
   .slot {
-    width: 300px;
+    width: 280px;
     display: flex;
     flex-direction: column;
     align-items: center;
-    gap: 22px;
+    gap: 18px;
     opacity: 0;
     transform: translateY(40px);
     transition: opacity 600ms var(--ease), transform 600ms var(--ease);
@@ -166,16 +194,37 @@
   .slot:nth-child(2) { transition-delay: 160ms; }
   .slot:nth-child(3) { transition-delay: 260ms; }
 
+  /* Gancho: la primera carta entra con un zoom dramático. */
+  .slot.entrada {
+    animation: entrada-zoom 700ms var(--ease) both;
+  }
+  @keyframes entrada-zoom {
+    from { transform: scale(0.7); opacity: 0.4; }
+    to { transform: scale(1); opacity: 1; }
+  }
+
   .slot:nth-child(1) .card { transform: rotate(-6deg); }
   .slot:nth-child(2) .card { transform: translateY(-26px); }
   .slot:nth-child(3) .card { transform: rotate(6deg); }
 
+  /* Altura fija de dos líneas: "3. Desenlace Inmediato" ya ocupa dos
+     líneas a 18px y así las tres cartas quedan alineadas sin saltos. */
   .posicion {
-    font-size: 20px;
-    letter-spacing: 0.22em;
+    font-size: 18px;
+    line-height: 1.3;
+    letter-spacing: 0.16em;
     text-transform: uppercase;
-    color: var(--gold);
-    min-height: 26px;
+    color: #DCB863;
+    width: 100%;
+    min-height: 47px;
+    max-height: 47px;
+    text-align: center;
+    overflow: hidden;
+    overflow-wrap: anywhere;
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    text-shadow: 0 2px 10px rgba(0, 0, 0, 0.9);
     opacity: 0;
     transition: opacity 400ms var(--ease);
   }
@@ -185,8 +234,8 @@
 
   .card {
     position: relative;
-    width: 300px;
-    height: 470px;
+    width: 280px;
+    height: 430px;
     transform-style: preserve-3d;
     transition: transform 700ms var(--ease);
     cursor: default;
@@ -263,7 +312,9 @@
     font-size: 14px;
     letter-spacing: 0.30em;
     text-transform: uppercase;
-    color: rgba(232, 213, 163, 0.80);
+    color: rgba(232, 213, 163, 0.92);
+    max-width: 100%;
+    overflow-wrap: anywhere;
   }
 
   .cara-simbolo {
@@ -276,20 +327,29 @@
   }
 
   .cara-simbolo svg {
-    width: 132px;
-    height: 132px;
+    width: 118px;
+    height: 118px;
     stroke: currentColor;
     fill: none;
     stroke-width: 1.5;
     filter: drop-shadow(0 0 14px rgba(201, 168, 76, 0.35));
   }
 
+  /* Un nombre de carta largo ("Caballero de Espadas") baja de línea
+     sin empujar el símbolo ni salirse de la cara de la carta. */
   .cara-nombre {
     font-family: var(--font-display);
     font-size: 26px;
     line-height: 1.25;
     color: #F6EDD9;
     letter-spacing: 0.02em;
+    max-width: 100%;
+    max-height: 3.75em;
+    overflow: hidden;
+    overflow-wrap: anywhere;
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 3;
   }
 
   .cara-pie {
@@ -299,7 +359,7 @@
     font-size: 13px;
     letter-spacing: 0.24em;
     text-transform: uppercase;
-    color: rgba(184, 179, 199, 0.85);
+    color: rgba(184, 179, 199, 0.92);
   }
 
   /* ---------- Voz: texto de la lectura ---------- */
@@ -307,19 +367,25 @@
     margin: 14px 0 0;
     font-size: 20px;
     letter-spacing: 0.06em;
-    color: rgba(232, 213, 163, 0.72);
+    color: rgba(232, 213, 163, 0.95);
+    text-shadow: 0 2px 10px rgba(0, 0, 0, 0.9);
+    overflow-wrap: anywhere;
   }
   .brand-handle {
     margin: 6px 0 0;
     font-size: 24px;
     letter-spacing: 0.08em;
-    color: rgba(232, 213, 163, 0.9);
+    color: rgba(232, 213, 163, 0.95);
     text-shadow: 0 2px 10px rgba(0,0,0,0.8);
+    max-width: 100%;
+    overflow-wrap: anywhere;
   }
   .voz {
     flex: 0 0 auto;
     margin-top: 34px;
-    min-height: 460px;
+    min-height: 380px;
+    max-height: 460px;
+    overflow: hidden;
     display: flex;
     flex-direction: column;
     justify-content: flex-start;
@@ -365,17 +431,22 @@
     50% { transform: scale(1.45); opacity: 0.55; }
   }
 
+  /* El texto nunca sale del panel: si la lectura es muy larga, ajustarVoz()
+     (JS) baja el tamaño de letra; las clases son el respaldo sin medición. */
   .voz-texto {
     font-size: 32px;
     line-height: 1.5;
     color: #F0E8F7;
     white-space: pre-wrap;
     margin: 0;
+    overflow: hidden;
+    overflow-wrap: anywhere;
     text-shadow: 0 2px 14px rgba(0, 0, 0, 0.8);
   }
 
   .voz-texto.compacta { font-size: 28px; line-height: 1.44; }
   .voz-texto.tiny { font-size: 25px; line-height: 1.42; }
+  .voz-texto.micro { font-size: 22px; line-height: 1.4; }
 
   .caret {
     display: inline-block;
@@ -390,17 +461,28 @@
   @keyframes caret { 50% { opacity: 0; } }
 
   /* ---------- Ola 2: metas, match, avisos y conexión ---------- */
+  /* Las metas viven dentro de la banda segura inferior y solo se muestran
+     cuando NO hay texto de lectura debajo (barajando / pausando): antes
+     flotaban a bottom:150px encima del panel de voz y tapaban la lectura. */
   .meta-panel {
     position: absolute;
-    left: 56px;
-    bottom: 150px;
+    left: var(--safe-x);
+    bottom: calc(var(--safe-bottom) + 8px);
     width: 430px;
     display: flex;
     flex-direction: column;
-    gap: 14px;
-    opacity: 0.92;
+    gap: 12px;
+    padding: 14px 18px;
+    border-radius: 18px;
+    background: rgba(10, 6, 12, 0.72);
+    border: 1px solid rgba(201, 168, 76, 0.22);
+    opacity: 0;
     pointer-events: none;
+    transition: opacity 400ms var(--ease);
   }
+
+  body[data-etapa="barajando"] .meta-panel,
+  body[data-etapa="pausando"] .meta-panel { opacity: 0.94; }
 
   .meta-row { display: flex; align-items: center; gap: 14px; }
   .meta-name {
@@ -409,6 +491,7 @@
     letter-spacing: 0.05em;
     color: var(--gold-pale);
     text-transform: uppercase;
+    text-shadow: 0 1px 6px rgba(0, 0, 0, 0.85);
   }
   .meta-track {
     flex: 1;
@@ -430,22 +513,29 @@
     width: 120px;
     text-align: right;
     font-size: 18px;
-    color: rgba(232, 213, 163, 0.85);
+    color: rgba(232, 213, 163, 0.95);
   }
 
+  /* Aviso emergente: se coloca justo bajo la banda superior (tapa la
+     marca, decorativa, y nunca la pregunta ni la lectura) y se corta
+     a ~5 líneas si el texto es larguísimo. */
   .aviso {
     position: absolute;
-    top: 250px;
-    left: 60px;
-    right: 60px;
-    padding: 22px 30px;
+    top: calc(var(--safe-top) + 2px);
+    left: var(--safe-x);
+    right: var(--safe-x);
+    z-index: 6;
+    padding: 20px 28px;
     border-radius: 20px;
     text-align: center;
     font-family: var(--font-display);
-    font-size: 30px;
+    font-size: 28px;
     line-height: 1.3;
+    max-height: 200px;
+    overflow: hidden;
+    overflow-wrap: anywhere;
     color: #FFF3D6;
-    background: rgba(54, 22, 64, 0.88);
+    background: rgba(54, 22, 64, 0.94);
     border: 2px solid rgba(201, 168, 76, 0.7);
     box-shadow: 0 0 44px rgba(201, 168, 76, 0.35);
     animation: aviso-pop 700ms var(--ease) both;
@@ -460,35 +550,44 @@
     font-size: 26px;
     letter-spacing: 0.04em;
     color: var(--rose);
-    text-shadow: 0 0 20px rgba(212, 122, 158, 0.5);
+    text-shadow: 0 0 20px rgba(212, 122, 158, 0.5), 0 2px 10px rgba(0, 0, 0, 0.9);
+    overflow-wrap: anywhere;
   }
 
   .conexion {
     position: absolute;
-    right: 56px;
-    top: 56px;
-    padding: 8px 18px;
+    right: var(--safe-x);
+    top: calc(var(--safe-top) + 8px);
+    z-index: 6;
+    padding: 6px 16px;
     border-radius: 999px;
     font-size: 18px;
     letter-spacing: 0.06em;
-    color: rgba(232, 213, 163, 0.75);
-    border: 1px solid rgba(201, 168, 76, 0.35);
-    background: rgba(20, 14, 26, 0.55);
+    color: rgba(232, 213, 163, 0.95);
+    border: 1px solid rgba(201, 168, 76, 0.45);
+    background: rgba(20, 14, 26, 0.78);
+    text-shadow: 0 1px 6px rgba(0, 0, 0, 0.9);
   }
-  .conexion[data-estado="online"] { color: #A8E6A1; border-color: rgba(120, 200, 120, 0.5); }
-  .conexion[data-estado="reconectando"] { color: #FFC98A; border-color: rgba(255, 180, 90, 0.6); }
-  .conexion[data-estado="offline"] { color: rgba(255, 255, 255, 0.45); }
+  .conexion[data-estado="online"] { color: #B6F0AE; border-color: rgba(120, 200, 120, 0.6); }
+  .conexion[data-estado="reconectando"] { color: #FFD29A; border-color: rgba(255, 180, 90, 0.65); }
+  .conexion[data-estado="offline"] { color: rgba(255, 255, 255, 0.8); }
 
   /* ---------- Pie: CTA ---------- */
   .pie {
     flex: 0 0 auto;
-    margin-top: 30px;
+    margin: 30px auto 0;
+    max-width: 100%;
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     justify-content: center;
-    gap: 18px;
+    gap: 8px 18px;
+    text-align: center;
     font-size: 24px;
-    color: rgba(232, 213, 163, 0.92);
+    line-height: 1.3;
+    color: rgba(232, 213, 163, 0.96);
+    text-shadow: 0 2px 10px rgba(0, 0, 0, 0.9);
+    overflow-wrap: anywhere;
     opacity: 0;
     transition: opacity 600ms var(--ease);
   }
@@ -507,7 +606,7 @@
     opacity: 0;
     pointer-events: none;
     transition: opacity 600ms var(--ease);
-    padding: 0 90px;
+    padding: var(--safe-top) var(--safe-x) var(--safe-bottom);
   }
 
   body[data-etapa="idle"] .idle { opacity: 1; }
@@ -518,6 +617,8 @@
     line-height: 1.2;
     color: var(--gold-pale);
     margin: 0 0 28px;
+    max-width: 100%;
+    overflow-wrap: anywhere;
     text-shadow: 0 0 40px rgba(201, 168, 76, 0.4), 0 6px 26px rgba(0, 0, 0, 0.9);
   }
 
@@ -526,6 +627,8 @@
     line-height: 1.45;
     color: #E6DAF0;
     margin: 0;
+    max-width: 100%;
+    overflow-wrap: anywhere;
     text-shadow: 0 3px 18px rgba(0, 0, 0, 0.9);
   }
 
@@ -540,6 +643,8 @@
     font-size: 42px;
     letter-spacing: 0.08em;
     color: var(--candle);
+    max-width: 100%;
+    overflow-wrap: anywhere;
     box-shadow: 0 0 30px rgba(201, 168, 76, 0.22);
   }
 
@@ -563,7 +668,7 @@
     justify-content: center;
     gap: 16px;
     text-align: center;
-    padding: 0 80px;
+    padding: var(--safe-top) var(--safe-x) var(--safe-bottom);
     opacity: 0;
     pointer-events: none;
     transition: opacity 450ms var(--ease);
@@ -587,10 +692,12 @@
     font-size: 26px;
     letter-spacing: 0.32em;
     text-transform: uppercase;
-    color: var(--gold);
-    text-shadow: 0 0 18px rgba(201, 168, 76, 0.5);
+    color: #DCB863;
+    text-shadow: 0 0 18px rgba(201, 168, 76, 0.5), 0 2px 10px rgba(0, 0, 0, 0.9);
   }
 
+  /* Nicks largos bajan de tamaño (clases larga/muy-largo desde JS) y, como
+     último recurso, se parten en varias líneas sin salirse del lienzo. */
   .gracias-nombre {
     position: relative;
     margin: 0;
@@ -598,8 +705,18 @@
     font-size: 104px;
     line-height: 1.05;
     color: var(--gold-pale);
+    max-width: 100%;
+    max-height: 3.3em;
+    overflow: hidden;
+    overflow-wrap: anywhere;
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 3;
     text-shadow: 0 0 44px rgba(201, 168, 76, 0.5), 0 6px 26px rgba(0, 0, 0, 0.9);
   }
+
+  .gracias-nombre.largo { font-size: 76px; }
+  .gracias-nombre.muy-largo { font-size: 56px; line-height: 1.1; }
 
   body[data-etapa="gracias"] .gracias-nombre {
     animation: gracias-pop 760ms var(--ease) both;
@@ -609,8 +726,16 @@
     position: relative;
     margin: 0;
     font-size: 40px;
-    color: var(--rose);
-    text-shadow: 0 0 24px rgba(212, 122, 158, 0.5);
+    line-height: 1.25;
+    color: #E28FAE;
+    max-width: 100%;
+    max-height: 2.6em;
+    overflow: hidden;
+    overflow-wrap: anywhere;
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    text-shadow: 0 0 24px rgba(212, 122, 158, 0.5), 0 2px 10px rgba(0, 0, 0, 0.9);
   }
 
   @keyframes gracias-pop {
@@ -618,8 +743,15 @@
     100% { opacity: 1; transform: translateY(0) scale(1); }
   }
 
+  /* Movimiento reducido: sin animaciones ni retardos de transición.
+     El efecto de escritura y el revelado escalonado se desactivan en JS
+     (const MOVIMIENTO_REDUCIDO). */
   @media (prefers-reduced-motion: reduce) {
-    * { animation: none !important; transition-duration: 1ms !important; }
+    *, *::before, *::after {
+      animation: none !important;
+      transition-duration: 0.001ms !important;
+      transition-delay: 0ms !important;
+    }
   }
 </style>
 </head>
@@ -644,15 +776,17 @@
       <!-- Las cartas se generan por JS -->
     </section>
 
-    <section class="voz" id="voz" aria-live="polite">
-      <div class="voz-etiqueta"><span class="pulso"></span><span>La brujita dice</span></div>
+    <!-- aria-live="off": el texto se escribe carácter a carácter y con
+         aria-live="polite" un lector de pantalla lo anunciaría en cada letra. -->
+    <section class="voz" id="voz" aria-live="off" aria-label="La brujita dice">
+      <div class="voz-etiqueta"><span class="pulso" aria-hidden="true"></span><span>La brujita dice</span></div>
       <p class="voz-texto" id="voz-texto"></p>
     </section>
 
-        <footer class="pie">
-      <span class="flecha">→</span>
-      <span id="cta-texto">Lectura completa de 10 cartas · enlace en mi perfil</span>
-      <span class="flecha">→</span>
+    <footer class="pie">
+      <span class="flecha" aria-hidden="true">→</span>
+      <span id="cta-texto">Lectura completa de 10 cartas · enlace en mi perfil · ¡Dale una estrella ♥ al usuario que más interactuó!</span>
+      <span class="flecha" aria-hidden="true">→</span>
     </footer>
 
     <div class="conexion" id="conexion" data-estado="offline">Sin conexión</div>
@@ -706,11 +840,16 @@ const INTERVALO_MS = 900;
 const HANDLE = (params.get("handle") || "").trim();
 const CTA = (params.get("cta") || "").trim();
 
+// Movimiento reducido: si el sistema pide menos movimiento (prefers-reduced-motion: reduce),
+// no escalonar el revelado ni la escritura de texto.
+const MOVIMIENTO_REDUCIDO = typeof window.matchMedia === "function" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
 if (CON_FONDO) document.body.classList.add("con-fondo");
 
 const $quien = document.getElementById("quien");
 const $pregunta = document.getElementById("pregunta");
 const $mesa = document.getElementById("mesa");
+const $voz = document.getElementById("voz");
 const $vozTexto = document.getElementById("voz-texto");
 const $graciasNombre = document.getElementById("gracias-nombre");
 const $graciasRegalo = document.getElementById("gracias-regalo");
@@ -840,7 +979,12 @@ function pintarCartas(cartas) {
 function revelarCartas() {
   const slots = [...$mesa.querySelectorAll(".slot")];
   slots.forEach((slot, i) => {
-    setTimeout(() => slot.classList.add("revelada"), 220 + i * 260);
+    // Con movimiento reducido no hay escalonado: todas a la vez.
+    setTimeout(() => {
+      slot.classList.add("revelada");
+      // Gancho: la primera carta entra con un zoom dramático.
+      if (i === 0) slot.classList.add("entrada");
+    }, MOVIMIENTO_REDUCIDO ? 0 : 220 + i * 260);
   });
 }
 
@@ -848,20 +992,51 @@ function revelarCartas() {
 
 let escrituraToken = 0;
 
+// Tamaños candidatos (de mayor a menor) para que la lectura quepa entera.
+const TAMANOS_VOZ = [32, 30, 28, 26, 24, 22, 20];
+
+// Mide el texto completo contra el alto útil del panel #voz y fija el mayor
+// tamaño de letra que no desborda. Si el DOM no tiene layout (tests), sale
+// sin tocar nada y actúan las clases .compacta / .tiny / .micro del CSS.
+function ajustarVoz(texto) {
+  if (!$voz || !$vozTexto) return;
+  const altoPanel = Number($voz.clientHeight);
+  const bordeTexto = Number($vozTexto.offsetTop) - Number($voz.offsetTop);
+  const altoTexto = Number($vozTexto.scrollHeight);
+  if (!Number.isFinite(altoPanel) || !Number.isFinite(bordeTexto) || altoPanel <= 0) return;
+  const disponible = altoPanel - Math.max(0, bordeTexto) - 34; // 34px de padding inferior del panel
+  if (disponible < 60) return;
+  const previo = $vozTexto.textContent;
+  $vozTexto.textContent = texto;
+  for (const tam of TAMANOS_VOZ) {
+    $vozTexto.style.fontSize = tam + "px";
+    $vozTexto.style.lineHeight = String(tam >= 30 ? 1.5 : tam >= 26 ? 1.44 : 1.4);
+    const alto = Number($vozTexto.scrollHeight);
+    if (!Number.isFinite(alto) || alto <= disponible) break;
+  }
+  $vozTexto.textContent = previo;
+  void altoTexto;
+}
+
 function escribirTexto(texto, duracionObjetivo = 9000, opciones = {}) {
   const { instant = false } = opciones;
   const token = ++escrituraToken;
   const limpio = (texto || "").trim();
-  $vozTexto.classList.remove("compacta", "tiny");
-  if (limpio.length > 420) $vozTexto.classList.add("tiny");
+  $vozTexto.classList.remove("compacta", "tiny", "micro");
+  if (limpio.length > 700) $vozTexto.classList.add("micro");
+  else if (limpio.length > 420) $vozTexto.classList.add("tiny");
   else if (limpio.length > 260) $vozTexto.classList.add("compacta");
 
   $vozTexto.textContent = "";
+  $vozTexto.style.fontSize = "";
+  $vozTexto.style.lineHeight = "";
   if (!limpio) return;
+
+  ajustarVoz(limpio);
 
   // La escena puede abrirse con la lectura ya terminada (OBS arranca a mitad):
   // en ese caso se muestra completa, sin animación de escritura.
-  if (instant) {
+  if (instant || MOVIMIENTO_REDUCIDO) {
     $vozTexto.textContent = limpio;
     return;
   }
@@ -935,6 +1110,7 @@ function aplicarEstado(estado) {
     for (let i = ultimaCartaActual + 1; i <= cartaActual && i < slots.length; i++) {
       if (!slots[i].classList.contains("revelada")) {
         slots[i].classList.add("revelada");
+        if (i === 0) slots[i].classList.add("entrada");
       }
     }
     ultimaCartaActual = Math.max(ultimaCartaActual, cartaActual);

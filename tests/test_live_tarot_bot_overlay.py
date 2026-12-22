@@ -161,6 +161,34 @@ class OverlayProgresivoTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(datos["aviso"], "Meta desbloqueada")
         self.assertEqual(datos["aviso_ts"], 1700000000)
 
+    async def test_cta_tambien_se_narra_cuando_flag_desactivado(self):
+        with tempfile.TemporaryDirectory() as directorio:
+            ruta_estado = os.path.join(directorio, "overlay_state.json")
+            hablar = AsyncMock()
+            with (
+                patch.object(live_tarot_bot, "ARCHIVO_ESTADO", ruta_estado),
+                patch.object(live_tarot_bot, "ARCHIVO_OVERLAY", os.path.join(directorio, "overlay_live.txt")),
+                patch.object(live_tarot_bot, "CTA_SOLO_VISUAL", False),
+                patch.object(live_tarot_bot, "sacar_3_cartas", return_value=TIRADA_FIJA),
+                patch.object(live_tarot_bot, "extraer_match", return_value=None),
+                patch.object(live_tarot_bot, "generar_interpretacion_carta", return_value="Interpretación."),
+                patch.object(live_tarot_bot, "_generar_sintesis_final", return_value="Síntesis final."),
+                patch.object(live_tarot_bot, "hablar_avatar", hablar),
+                patch.object(live_tarot_bot, "registrar_clip", MagicMock()),
+                patch.object(live_tarot_bot.asyncio, "sleep", new_callable=AsyncMock),
+                patch.object(live_tarot_bot, "_aviso_actual", ""),
+                patch.object(live_tarot_bot, "_aviso_ts", 0),
+            ):
+                await live_tarot_bot.procesar_consulta(
+                    "Luna", "¿Volverá mi ex?", "PRUEBA", reproducir_audio=True
+                )
+            with open(ruta_estado, encoding="utf-8") as f:
+                estado_final = json.load(f)
+
+        textos_audio = [llamada.args[0] for llamada in hablar.await_args_list]
+        self.assertIn(live_tarot_bot.CTA_FINAL, textos_audio[-1])
+        self.assertIn(live_tarot_bot.CTA_FINAL, estado_final["lectura"])
+
 
 if __name__ == "__main__":
     unittest.main()

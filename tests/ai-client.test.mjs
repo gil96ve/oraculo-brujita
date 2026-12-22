@@ -65,3 +65,28 @@ test("secure provider sends the access token to the reading API", async () => {
     globalThis.fetch = originalFetch;
   }
 });
+
+test("Ollama recibe el contrato de síntesis breve sin el prompt legacy", async () => {
+  const originalFetch = globalThis.fetch;
+  let captured;
+  globalThis.fetch = async (_url, options) => {
+    captured = JSON.parse(options.body);
+    return {
+      ok: true,
+      async json() {
+        return { message: { content: "La decisión es tuya." } };
+      }
+    };
+  };
+
+  try {
+    const client = new AIClient({ provider: "ollama", model: "test-model" });
+    await client.ask("SÍNTESIS BREVE: responde la pregunta.", null);
+    const system = captured.messages[0].content;
+    assert.doesNotMatch(system, /### Diagnóstico Central|250-350|LECTURA GENERAL/);
+    assert.match(system, /2 a 4 frases/);
+    assert.match(system, /condicional|tendencia/i);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});

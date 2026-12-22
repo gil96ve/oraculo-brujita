@@ -317,6 +317,10 @@ def _purge_expirados() -> None:
         muertos = [k for k, v in store.items() if ahora - v.get("ts", 0) > MATCH_TTL_SEG]
         for k in muertos:
             store.pop(k, None)
+    # El cooldown ya no es necesario después de expirar; evita crecer por usuarios únicos.
+    viejos_uso = [k for k, ts in _ultimo_uso_usuario.items() if ahora - ts > COOLDOWN_SEGUNDOS]
+    for k in viejos_uso:
+        _ultimo_uso_usuario.pop(k, None)
     # dedupe de regalos vistos (ventana corta)
     viejos = [k for k, ts in _regalos_vistos.items() if ahora - ts > 120]
     for k in viejos:
@@ -1315,7 +1319,7 @@ async def procesar_consulta(usuario: str, pregunta: str, etiqueta: str, reproduc
             except Exception as exc:
                 print(f"[ERROR TTS carta {i+1}]: {exc}")
 
-    # 5. Síntesis final breve (1-2 frases, sin CTA en audio)
+    # 5. Síntesis final breve; el CTA de audio depende de CTA_SOLO_VISUAL
     if tarea_sintesis:
         sintesis = await tarea_sintesis
     else:
@@ -1324,8 +1328,9 @@ async def procesar_consulta(usuario: str, pregunta: str, etiqueta: str, reproduc
     interpretaciones_visual.append(sintesis)
 
     if reproducir_audio:
+        audio_final = sintesis if CTA_SOLO_VISUAL else unir_con_cta(sintesis)
         try:
-            await hablar_avatar(sintesis, True)
+            await hablar_avatar(audio_final, True)
         except Exception as exc:
             print(f"[ERROR TTS síntesis]: {exc}")
     print(f"[SÍNTESIS] {sintesis}")
@@ -1375,10 +1380,7 @@ async def procesar_cola():
                     print(f"[MATCH] {usuario}: regalo '{regalo}' aplicado a su pregunta en cola.")
 
             try:
-                try:
-                    await procesar_consulta(usuario, pregunta, etiqueta, reproducir_audio=True, regalo=regalo, clave_usuario=clave)
-                except TypeError:
-                    await procesar_consulta(usuario, pregunta, etiqueta, reproducir_audio=True, clave_usuario=clave)
+                await procesar_consulta(usuario, pregunta, etiqueta, reproducir_audio=True, regalo=regalo, clave_usuario=clave)
             except Exception as exc:
                 print(f"[ERROR CONSULTA] Falló la lectura de {usuario}: {exc}")
             finally:
@@ -1520,10 +1522,11 @@ def crear_cliente() -> TikTokLiveClient:
         _purge_expirados()
 
         # Si el usuario ya envió un regalo pendiente, emparejar regalo + pregunta real (VIP)
-        regalo_pendiente = _regalos_pendientes.pop(clave, None)
+        regalo_pendiente = _regalos_pendientes.get(clave)
         if regalo_pendiente:
             etiqueta = "REGALO VIP"
             if await encolar_consulta(1, usuario, pregunta, etiqueta, regalo_pendiente.get("regalo"), clave=clave):
+                _regalos_pendientes.pop(clave, None)
                 _ultimo_uso_usuario[clave] = ahora
                 print(f"[MATCH] {usuario}: regalo '{regalo_pendiente.get('regalo')}' emparejado con su pregunta.")
             return
@@ -1664,7 +1667,7 @@ def main():
     parser.add_argument("--sin-precalentar", action="store_true", help="No cargar el modelo al iniciar")
     parser.add_argument("--pregunta", default="¿Qué siente por mí y qué viene en los próximos días?", help="Pregunta para --test")
     parser.add_argument("--usuario", default="LunaPrueba", help="Usuario simulado para --test")
-    parser.add_argument("--no-audio", action="store_true", help="No reproducir MP3 al probar (solo generar)")
+    parser.add_argument("--no-audio", action="store_true", help="No genera ni reproduce MP3 durante la prueba")
     args = parser.parse_args()
 
     if args.modelo:

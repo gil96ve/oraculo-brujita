@@ -4,6 +4,7 @@ import os
 import tempfile
 import time
 import unittest
+from types import SimpleNamespace
 from unittest.mock import AsyncMock, patch
 
 import live_tarot_bot
@@ -90,6 +91,22 @@ class Ola2HelpersTests(unittest.TestCase):
         self.assertIsNone(
             live_tarot_bot.extraer_match("cómo me irá lo que resta del año?")
         )
+
+    def test_purge_expirados_limpia_cooldown_antiguo(self):
+        ahora = time.monotonic()
+        uso = {"viejo": ahora - 20, "activo": ahora}
+        with (
+            patch.object(live_tarot_bot, "_ultimo_uso_usuario", uso),
+            patch.object(live_tarot_bot, "_preguntas_pendientes", {}),
+            patch.object(live_tarot_bot, "_regalos_pendientes", {}),
+            patch.object(live_tarot_bot, "_regalos_vistos", {}),
+            patch.object(live_tarot_bot, "COOLDOWN_SEGUNDOS", 10),
+            patch.object(live_tarot_bot.time, "monotonic", return_value=ahora),
+        ):
+            live_tarot_bot._purge_expirados()
+
+        self.assertNotIn("viejo", uso)
+        self.assertIn("activo", uso)
 
     def test_sumar_meta_resetea_al_siguiente_nivel(self):
         meta = {"actual": 4, "meta": 5, "nivel": 1}
@@ -195,6 +212,64 @@ class QueueGiftPairingTests(unittest.IsolatedAsyncioTestCase):
 
         self.assertEqual(llamadas, [("Luna", "¿Volverá?", "REGALO VIP", "Rosa")])
         self.assertEqual(pendientes, {})
+
+    async def test_type_error_no_retries_the_consultation(self):
+        queue = asyncio.PriorityQueue()
+        queue.put_nowait((1, 0, "Luna", "Pregunta", "REGALO VIP", "Rosa", "luna_id"))
+        regalos = []
+
+        async def fake_procesar(usuario, pregunta, etiqueta, reproducir_audio=True, regalo=None, clave_usuario=None):
+            regalos.append(regalo)
+            raise TypeError("fallo interno")
+
+        with (
+            patch.object(live_tarot_bot, "_cola_consultas", queue),
+            patch.object(live_tarot_bot, "_procesando", False),
+            patch.object(live_tarot_bot, "_regalos_pendientes", {}),
+            patch.object(live_tarot_bot, "procesar_consulta", fake_procesar),
+            patch.object(live_tarot_bot.asyncio, "sleep", new_callable=AsyncMock),
+        ):
+            await live_tarot_bot.procesar_cola()
+
+        self.assertEqual(regalos, ["Rosa"])
+
+    async def test_cola_llena_conserva_regalo_pendiente(self):
+        class FakeClient:
+            def __init__(self):
+                self.handlers = {}
+
+            def on(self, event):
+                def decorator(handler):
+                    self.handlers[event] = handler
+                    return handler
+                return decorator
+
+        fake = FakeClient()
+        queue = asyncio.PriorityQueue(maxsize=1)
+        queue.put_nowait((2, 0, "Existente", "Pregunta", "Chat"))
+        pendientes = {
+            "luna_id": {"usuario": "Luna", "regalo": "Rosa", "ts": time.monotonic()}
+        }
+        evento = SimpleNamespace(
+            comment="¿Volverá mi ex?",
+            user=SimpleNamespace(unique_id="luna_id", nick_name="Luna"),
+        )
+
+        with (
+            patch.object(live_tarot_bot, "TikTokLiveClient", return_value=fake),
+            patch.object(live_tarot_bot, "_cola_consultas", queue),
+            patch.object(live_tarot_bot, "_procesando", True),
+            patch.object(live_tarot_bot, "_regalos_pendientes", pendientes),
+            patch.object(live_tarot_bot, "_preguntas_pendientes", {}),
+            patch.object(live_tarot_bot, "_regalos_vistos", {}),
+            patch.object(live_tarot_bot, "_ultimo_uso_usuario", {}),
+        ):
+            live_tarot_bot.crear_cliente()
+            await fake.handlers[live_tarot_bot.CommentEvent](evento)
+
+        self.assertIn("luna_id", pendientes)
+        self.assertEqual(pendientes["luna_id"]["regalo"], "Rosa")
+        self.assertEqual(queue.qsize(), 1)
 
 
 if __name__ == "__main__":

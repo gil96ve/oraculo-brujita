@@ -1,0 +1,10 @@
+{
+  "mcpServers": {
+    "inferway": {
+      "url": "https://api.inferway.ai/v1/mcp/sse",
+      "headers": {
+        "Authorization": "Bearer REEMPLAZAR_CON_INFERWAY_API_KEY"
+      }
+    }
+  }
+}

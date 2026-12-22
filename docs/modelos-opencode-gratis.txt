@@ -2,6 +2,7 @@ MODELOS OPENCODE (provider: opencode / OpenCode API) - consulta en vivo
 Fecha de consulta: 2026-12-18 (revisado 2026-12-21: siguen los mismos 10 modelos gratuitos)
 Fuente: tools.opencode.models({provider:"opencode", type:"chat", all:true}) en esta sesión.
 Nota sobre "duración": la API de modelos devuelve costo (USD por millón de tokens) y estado, pero NO expone duración/ventana de uso gratuito ni cuota temporal por modelo. Todos los modelos listados abajo aparecen con costo $0 (input/output/cache). El límite real de uso puede depender de la cuota/plataforma de OpenCode (p. ej. el sistema puede mostrar "Free usage limit reached"), pero esa duración/cuota no viene en la metadata del modelo.
+Fallo observado (2026-12-21): los intentos de delegación a modelos gratis (`opencode/nemotron-3.5-super-vl-free`, `opencode/hy4-flash-free`, `opencode/big-pickle`) devolvieron `Free usage limit reached` (cuota global agotada). La lista sigue siendo válida; la cuota debe recargarse para usar los modelos.
 
 | # | Modelo (ID) | Nombre | Gratis (costo) | Duración uso gratis (según API) | Estado | Lanzamiento (UTC) | Variantes |
 |---|---|---|---|---:|---|---|---|

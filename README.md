@@ -79,7 +79,7 @@ La plantilla vigente es `.env.example`. Valores por defecto del bot:
 | `COMANDO_TIRADA` | `!tarot` | Comando que activa la lectura |
 | `COOLDOWN_SEGUNDOS` | `45` | Segundos entre lecturas por usuario |
 | `MAX_COLA` | `15` | Tamaño máximo de la cola |
-| `PAUSA_VISUAL_CARTA_SEG` | `2.5` | Pausa visual antes de narrar cada carta (overlay progresivo) |
+| `PAUSA_VISUAL_CARTA_SEG` | `3.0` | Pausa visual antes de narrar cada carta (overlay progresivo) |
 | `PAUSA_ENTRE_LECTURAS_SEG` | `3.5` | Pausa entre lecturas |
 | `CTA_SOLO_VISUAL` | `1` | `1` = CTA solo en el overlay (recomendado); `0` = también en audio |
 | `CTA_FINAL` | *(texto fijo)* | Frase final que invita a la Cruz Celta (solo visual por defecto) |
@@ -117,7 +117,7 @@ La plantilla vigente es `.env.example`. Valores por defecto del bot:
 **Flags útiles:**
 - `--test` — simula una lectura completa y sale (no requiere directo)
 - `--modo rapida|ia|auto` — fuerza el modo de lectura
-- `--no-audio` — genera el MP3 pero no lo reproduce (útil en pruebas)
+- `--no-audio` — no genera ni reproduce MP3 durante la prueba (útil para pruebas offline)
 - `--pregunta "..."` / `--usuario Nombre` — pregunta y usuario simulados para `--test`
 - `--sin-precalentar` — salta el warm-up del modelo
 - `--modelo <nombre>` / `--voz <voz>` — override puntual
@@ -128,6 +128,7 @@ La plantilla vigente es `.env.example`. Valores por defecto del bot:
 ## Flujo en directo (bot, 3 cartas)
 
 1. Espectador escribe `!tarot` (o una pregunta natural según `MODO_CHAT`).
+   Guía de interacción completa en `estrategia_tiktok_live_embudo.md`.
 2. El bot comprueba cooldown/cola (`MAX_COLA`); los regalos tienen prioridad. Si un regalo llega antes de que el usuario escriba su pregunta, se emparejan por usuario dentro de `MATCH_TTL_SEG`.
 3. **Si es un regalo**, primero se muestra la etapa `gracias` (nombre + regalo en pantalla) con audio de agradecimiento.
 4. `barajando`: overlay con 3 cartas boca abajo.
@@ -140,7 +141,7 @@ La plantilla vigente es `.env.example`. Valores por defecto del bot:
 8. Se escribe el estado en `overlay_state.json` y el texto en `overlay_live.txt`:
    - **Escena recomendada (OBS):** añade una *Fuente de navegador* con `overlay_live.html` (1080×1920, fondo transparente). Muestra las 3 cartas (se voltean según `carta_actual`), la pregunta y el texto.
    - Alternativa simple: *Text (GDI+) → Read from file* con `overlay_live.txt`.
-9. Estado `fin`: overlay con el texto completo. **CTA solo visual** (`CTA_FINAL` solo se añade al texto visual cuando `CTA_SOLO_VISUAL=1`; nunca se narra en el audio).
+9. Estado `fin`: overlay con el texto completo. `CTA_FINAL` siempre aparece en el overlay; con `CTA_SOLO_VISUAL=1` es solo visual y con `0` también se narra al final del audio.
 10. Se guarda un brief para clips en `clips_sugeridos.md`.
 
 ### Overlay de cartas (`overlay_live.html`)
@@ -150,7 +151,7 @@ La plantilla vigente es `.env.example`. Valores por defecto del bot:
 - Parámetros: `?comando=!tarot` (comando en reposo), `?estado=ruta.json` (otro archivo de estado), `?handle=@usuario`, `?cta=texto` (CTA de ejemplo en demo).
 - Si el navegador bloquea `fetch()` con `file://`, sirve la carpeta con `python -m http.server 8000` y usa `http://localhost:8000/overlay_live.html` como URL en OBS.
 - **Cómo hacerlo visible en TikTok LIVE Studio (PC):**
-  1. En la carpeta del proyecto ejecuta `.\iniciar_live.ps1` (o haz doble clic en `iniciar_live.bat`). El script levanta en segundo plano y oculto el servidor local del overlay en `http://127.0.0.1:8000/overlay_live.html` (o reutiliza el que ya esté sirviendo), abre OBS con `--startvirtualcam` si no estaba abierto (si ya lo estaba, solo avisa y no lo cierra) y lanza el bot en otra ventana. No modifica `.env`, secretos ni la configuración de OBS/TikTok.
+  1. En la carpeta del proyecto ejecuta `.\iniciar_live.ps1` (o haz doble clic en `iniciar_live.bat`). El script levanta en segundo plano y oculto el servidor local del overlay en `http://127.0.0.1:8000/overlay_live.html` (o reutiliza el que ya esté sirviendo), abre OBS con `--startvirtualcam` si no estaba abierto (si ya lo estaba, solo avisa y no lo cierra) y lanza el bot en otra ventana. No modifica `.env`, secretos ni la configuración de OBS/TikTok. El script no lanza una segunda instancia del bot si detecta uno en ejecución y no detiene listeners que no haya lanzado.
   2. En OBS: Configuración → Video → 1080×1920 (vertical); Fuentes → `+` → **Navegador**; URL `http://localhost:8000/overlay_live.html`; ancho 1080, alto 1920; fondo transparente. En OBS no hace falta capturar audio: la voz del bot sale por el altavoz predeterminado de Windows y TikTok LIVE Studio la captura directamente.
   3. Comprueba en OBS que se ve la pantalla de reposo («El oráculo ya está aquí»). Luego pulsa **Iniciar cámara virtual**.
   4. En TikTok LIVE Studio: añade una fuente **Cámara** → elige **OBS Virtual Camera**. En **Mezcladora de sonidos**, añade una fuente **Altavoz** apuntando al dispositivo de salida predeterminado de Windows (donde suenan los MP3 del bot), sin silenciar; silencia los micrófonos si no los usas. Si tu versión tiene fuente **Navegador**, puedes usar directamente `http://localhost:8000/overlay_live.html` (1080×1920) sin OBS.
@@ -184,7 +185,7 @@ El bot lo genera solo al terminar cada lectura o al recibir un regalo. `clips_su
 
 ### Flujo
 
-1. El consultante entra con un código validado en el Worker (`POST /validate` → token de sesión de 24 h) o en modo demo (`index.html?demo=1`, ver más abajo). También se admite `?code=XXX` para precargar y validar el código desde la URL.
+1. El consultante entra con un código validado en el Worker (`POST /validate` → token de sesión, válido hasta el consumo o 24 h) o en modo demo (`index.html?demo=1`, ver más abajo). También se admite `?code=XXX` para precargar y validar el código desde la URL.
 2. Escribe su pregunta y pulsa para barajar. Se extraen 10 cartas (`tarot-engine.js`) y se muestran una a una en la cámara de revelación.
 3. **Pasada única carta por carta:** cada carta se revela y se narra conectada a la pregunta y a la anterior (`construirFraseCarta` y `clasificarDominioLectura` en `reading-engine.js`).
 4. **Síntesis breve:** al terminar la pasada se pide a la IA una síntesis de 2–4 frases que responde la pregunta, conecta las cartas clave y cierra devolviendo agencia (sin repetir la pasada ni mencionar posiciones/orientaciones). `evaluarSintesis` (en `reading-engine.js`) valida formato, longitud, lenguaje condicional y fugas; si no cumple o la IA falla, se usa `generarSintesisLocal`.
@@ -215,7 +216,7 @@ const CONFIG = {
 
 ### Worker (`worker/src/index.js`)
 
-- Códigos en **Cloudflare KV** (`ACCESS_CODES`): se guarda el hash SHA-256 del código y la memoria (`memory:<hash>`). El código puede reutilizarse hasta revocarlo; cada sesión dura 24 h.
+- Códigos en **Cloudflare KV** (`ACCESS_CODES`): se guarda el hash SHA-256 del código y la memoria (`memory:<hash>`). Cada código permite una sola lectura exitosa; después se marca como consumido y no puede validarse ni usarse para otra lectura. El token conserva permiso de feedback hasta su expiración o revocación.
 - Generación de lecturas con **OpenRouter**. Modelo primario configurado en `wrangler.toml`: `OPENROUTER_MODEL = "z-ai/glm-5.3:free"` y cadena de respaldo `OPENROUTER_MODELS = "z-ai/glm-5.3:free,google/gemma-4-31b-it:free,nvidia/nemotron-3.5-lightning:free"`. El Worker intenta los modelos en orden hasta que uno responde.
 - Endpoints reales:
 
@@ -223,8 +224,8 @@ const CONFIG = {
 |---|---|---|
 | `GET /health` | Pública | `{ ok: true }` |
 | `POST /validate` | Pública | Valida un código (`ORACULO-<32 hex>`) y devuelve `{ token }` |
-| `POST /reading` | Bearer token de sesión | Genera la síntesis breve con OpenRouter, actualiza memoria y (si hay D1) registra la lectura |
-| `POST /feedback` | Bearer token de sesión | Guarda `{ util: boolean }` en la memoria del código |
+| `POST /reading` | Bearer token de sesión | Genera la síntesis breve, actualiza memoria, registra la lectura opcional en D1 y consume el código si tuvo éxito |
+| `POST /feedback` | Bearer token de sesión | Guarda `{ util: boolean }`; permite feedback posterior al consumo si el token no expiró ni fue revocado |
 | `POST /payments/register` | Sin auth (CORS: `ALLOWED_ORIGIN`) | Guarda un lead en D1 (`clientes_pagos`); responde `503` si no hay binding `DB` |
 | `POST /admin/codes` | Bearer `ADMIN_TOKEN` | Crea y devuelve un código nuevo |
 | `POST /admin/revoke` | Bearer `ADMIN_TOKEN` | Revoca `{ "code": "..." }` |
@@ -337,6 +338,7 @@ Abre `index.html?demo=1` para entrar directo a la cámara sin validar código. E
 ├── overlay_state.json             # Estado que escribe el bot para el overlay (ignorado en git)
 ├── overlay_live.txt               # Salida de texto para OBS (alternativa, ignorada en git)
 ├── contenido_clips.py             # Genera briefs de clips en clips_sugeridos.md
+├── estrategia_tiktok_live_embudo.md # Guía de interacción para el directo
 ├── analyze_image.py               # Utilidad opcional de análisis visual
 ├── assets/sello-oraculo.svg       # Sello del oráculo
 ├── assets/cartas/                 # Imágenes del mazo
@@ -360,12 +362,12 @@ node --test
 .\.venv\Scripts\python.exe -m unittest discover -v
 ```
 
-Estado verificado (2026-12-21, suite completa): `node --test` 72/72 y `unittest` 22/22. Si añades tests nuevos, vuelve a ejecutar ambas suites para confirmar el total.
+Estado verificado (suite completa): `node --test` 76/76 y `unittest` 26/26. Si añades tests nuevos, vuelve a ejecutar ambas suites para confirmar el total.
 
 Smokes manuales contra el Worker real (no forman parte de `node --test`; leen sus datos de variables de entorno y no imprimen secretos):
 
 ```powershell
-# Dos lecturas + feedback (requiere TAROT_WORKER_URL y TAROT_ACCESS_CODE en el entorno)
+# Una lectura + segunda lectura rechazada + feedback (requiere TAROT_WORKER_URL y TAROT_ACCESS_CODE en el entorno)
 node tests/smoke_worker_real.mjs
 
 # Crear un código vía admin (TAROT_WORKER_URL + TAROT_ADMIN_TOKEN_FILE apuntando a un archivo temporal)

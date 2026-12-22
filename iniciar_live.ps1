@@ -194,10 +194,7 @@ function Start-ServidorLocal {
             $proc.Refresh()
             if (-not $proc.HasExited) { Stop-Process -Id $proc.Id -Force -ErrorAction SilentlyContinue }
         } catch { }
-        $lp = Get-ListenerPid -Port $Puerto
-        if ($null -ne $lp -and (Test-EsServidorOverlay -ProcessId $lp)) {
-            try { Stop-Process -Id $lp -Force -ErrorAction SilentlyContinue } catch { }
-        }
+        # No detenemos un listener que no hayamos lanzado: puede pertenecer a otro proyecto.
         Remove-PidFile
         return $false
     }
@@ -253,6 +250,19 @@ function Start-Bot {
     $python = Get-PythonExe
     if ([string]::IsNullOrWhiteSpace($python)) {
         Write-Host "No se encontro Python para lanzar el bot." -ForegroundColor Red
+        return $false
+    }
+    try {
+        $existingBot = Get-CimInstance Win32_Process -ErrorAction Stop |
+            Where-Object {
+                $_.Name -match '^python' -and $_.CommandLine -match 'live_tarot_bot\.py'
+            } | Select-Object -First 1
+    } catch {
+        Write-Host "No se pudo comprobar si ya existe un bot; no se lanza otra instancia." -ForegroundColor Red
+        return $false
+    }
+    if ($null -ne $existingBot) {
+        Write-Host "Ya existe un bot en ejecucion (PID $($existingBot.ProcessId)). No se lanza otra instancia." -ForegroundColor Yellow
         return $false
     }
     try {

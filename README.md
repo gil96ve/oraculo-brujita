@@ -2,9 +2,11 @@
 
 Proyecto con tres piezas que comparten el mismo oráculo:
 
-- **Web Cruz Celta (10 cartas):** `index.html` + `app.js` + `reading-engine.js`. El consultante escribe su pregunta, las 10 cartas se revelan una a una y se narran conectadas a la pregunta, y cierra con una **síntesis breve** de 2–4 frases (condicional y con agencia) revisada por `evaluarSintesis`. Memoria y feedback se guardan a través del Worker.
-- **Cloudflare Worker (`worker/src/index.js`):** valida códigos de acceso (KV), genera lecturas con OpenRouter, guarda memoria/feedback y registra leads de pago en D1 (opcional).
+- **Web Cruz Celta (10 cartas):** `index.html` + `apps/web/app.js` + `packages/tarot-core/reading-engine.js`. El consultante escribe su pregunta, las 10 cartas se revelan una a una y se narran conectadas a la pregunta, y cierra con una **síntesis breve** de 2–4 frases (condicional y con agencia) revisada por `evaluarSintesis`. Memoria y feedback se guardan a través del Worker.
+- **Cloudflare Worker (`services/worker/src/index.js`):** valida códigos de acceso (KV), genera lecturas con OpenRouter, guarda memoria/feedback y registra leads de pago en D1 (opcional).
 - **Bot TikTok Live (`live_tarot_bot.py`):** lee `!tarot` o preguntas naturales del chat, saca **3 cartas**, las revela de forma progresiva en el overlay, interpreta carta por carta con Ollama y habla con `edge-tts` + `ffplay`. El CTA final va **solo en el overlay** (no en el audio).
+
+La organización por dominios y los wrappers de compatibilidad están documentados en `docs/ARQUITECTURA_DOMINIOS.md`.
 
 ---
 
@@ -37,7 +39,7 @@ python -m venv .venv
 
 > **Nota**: `configurar.py` no necesita el venv (solo stdlib). Puedes ejecutarlo con el Python del sistema: `python configurar.py`.
 >
-> **Cuidado al re-ejecutarlo**: `configurar.py` reescribe `.env` con un subconjunto de variables (pierde las que agregues a mano, p. ej. `CTA_SOLO_VISUAL`, `PAUSA_VISUAL_CARTA_SEG`, `MODO_CHAT`) y, salvo `--sin-web`, sobrescribe `CONFIG` en `app.js` dejando `ACCESS_API_URL: ""` y sin `AUTO_RETURN_SEG`. Si ya tienes la web configurada, usa `--sin-web` o restaura esos valores después. `--verificar` imprime el contenido de `.env` en pantalla: no lo uses en una pantalla compartida.
+> **Cuidado al re-ejecutarlo**: `configurar.py` reescribe `.env` con un subconjunto de variables (pierde las que agregues a mano, p. ej. `CTA_SOLO_VISUAL`, `PAUSA_VISUAL_CARTA_SEG`, `MODO_CHAT`) y, salvo `--sin-web`, sobrescribe `CONFIG` en `apps/web/app.js` dejando `ACCESS_API_URL: ""` y sin `AUTO_RETURN_SEG`. Si ya tienes la web configurada, usa `--sin-web` o restaura esos valores después. `--verificar` imprime el contenido de `.env` en pantalla: no lo uses en una pantalla compartida.
 
 ---
 
@@ -53,7 +55,7 @@ python configurar.py --si
 # Solo verifica el entorno (imprime .env; no escribir en pantalla compartida)
 python configurar.py --verificar
 
-# No toques la web (app.js)
+# No toques la web (apps/web/app.js)
 python configurar.py --sin-web
 ```
 
@@ -61,7 +63,7 @@ python configurar.py --sin-web
 1. **@usuario TikTok** del que hará el directo
 2. **Modelo Ollama** (lista los instalados y sugiere el más rápido)
 3. **Voz Edge-TTS** (voces en español; default `es-ES-ElviraNeural`)
-4. **Web opcional**: usuario de Telegram (sin `@`) y precio (ej. `$5 USD`) — se graba en `app.js` dentro de `CONFIG`
+4. **Web opcional**: usuario de Telegram (sin `@`) y precio (ej. `$5 USD`) — se graba en `apps/web/app.js` dentro de `CONFIG`
 
 ---
 
@@ -192,7 +194,7 @@ El bot lo genera solo al terminar cada lectura o al recibir un regalo. `clips_su
 5. **Memoria y feedback:** con Worker configurado, la lectura se genera en el Worker (OpenRouter) y la valoración «útil / no útil» se envía a `POST /feedback`. El Worker guarda memoria por código en KV (`memory:...`) y puede registrar la lectura en D1.
 6. **Retorno automático:** tras mostrar la lectura, la web vuelve al inicio a los `AUTO_RETURN_SEG` segundos (`CONFIG.AUTO_RETURN_SEG`, por defecto 45).
 
-### Configuración de `app.js`
+### Configuración de `apps/web/app.js`
 
 ```js
 const CONFIG = {
@@ -210,11 +212,11 @@ const CONFIG = {
 
 ### Publicación web (GitHub Pages)
 
-- La web pública se sirve desde la rama **`gh-pages`** del repositorio (`index.html`, `app.js`, `style.css`, `landing.css`, motores JS y `assets/`).
+- La web pública se sirve desde la rama **`gh-pages`** del repositorio. Debe incluir `index.html`, `apps/`, `packages/`, `storage.js`, `style.css`, `landing.css`, `assets/` y los wrappers raíz necesarios; no basta con copiar los archivos sueltos de la raíz.
 - El origen público de GitHub Pages es `https://gil96ve.github.io` (sin la ruta del repositorio). `ALLOWED_ORIGIN` en `wrangler.toml` debe coincidir exactamente con ese origen; si no, el Worker responde `403 Origen no autorizado`.
-- El repositorio raíz incluye `wrangler.toml` (configuración real del Worker) y `worker/wrangler.toml.example` (solo plantilla de referencia). El Worker se despliega desde la raíz con `main = "worker/src/index.js"`.
+- El repositorio raíz incluye `wrangler.toml` (configuración real del Worker) y `services/worker/wrangler.toml.example` (solo plantilla de referencia). El Worker se despliega desde la raíz con `main = "services/worker/src/index.js"`.
 
-### Worker (`worker/src/index.js`)
+### Worker (`services/worker/src/index.js`)
 
 - Códigos en **Cloudflare KV** (`ACCESS_CODES`): se guarda el hash SHA-256 del código y la memoria (`memory:<hash>`). Cada código permite una sola lectura exitosa; después se marca como consumido y no puede validarse ni usarse para otra lectura. El token conserva permiso de feedback hasta su expiración o revocación.
 - Generación de lecturas con **OpenRouter**. Modelo primario configurado en `wrangler.toml`: `OPENROUTER_MODEL = "z-ai/glm-5.3:free"` y cadena de respaldo `OPENROUTER_MODELS = "z-ai/glm-5.3:free,google/gemma-4-31b-it:free,nvidia/nemotron-3.5-lightning:free"`. El Worker intenta los modelos en orden hasta que uno responde.
@@ -254,7 +256,7 @@ npx wrangler@latest secret put OPENROUTER_API_KEY
 npx wrangler@latest deploy
 ```
 
-> `worker/wrangler.toml.example` menciona `ACCESS_CODE_PEPPER`, pero el Worker actual **no** lo usa; los secretos necesarios son `ADMIN_TOKEN`, `ACCESS_TOKEN_SECRET` y `OPENROUTER_API_KEY`.
+> `services/worker/wrangler.toml.example` menciona `ACCESS_CODE_PEPPER`, pero el Worker actual **no** lo usa; los secretos necesarios son `ADMIN_TOKEN`, `ACCESS_TOKEN_SECRET` y `OPENROUTER_API_KEY`.
 
 ### Crear y revocar códigos (pago manual)
 
@@ -278,7 +280,7 @@ El pago sigue siendo manual: el Worker valida el acceso y genera lecturas, pero 
 
 ### Registro de pagos y D1 (opcional)
 
-La web incluye un formulario de registro (nombre, contacto, referencia de pago) que llama a `POST /payments/register` y guarda en D1 (tabla `clientes_pagos`, ver `worker/schema.sql`). El mismo esquema define la tabla `lecturas` que el Worker usa para registrar lecturas si el binding existe.
+La web incluye un formulario de registro (nombre, contacto, referencia de pago) que llama a `POST /payments/register` y guarda en D1 (tabla `clientes_pagos`, ver `services/worker/schema.sql`). El mismo esquema define la tabla `lecturas` que el Worker usa para registrar lecturas si el binding existe.
 
 1. Crea la base D1 y anota su `database_id`:
 
@@ -286,7 +288,7 @@ La web incluye un formulario de registro (nombre, contacto, referencia de pago) 
 npx wrangler@latest d1 create oraculo-brujita-db
 ```
 
-2. Añade el binding `DB` en `wrangler.toml` (raíz), tomando como referencia `worker/wrangler.toml.example`:
+2. Añade el binding `DB` en `wrangler.toml` (raíz), tomando como referencia `services/worker/wrangler.toml.example`:
 
 ```toml
 [[d1_databases]]
@@ -298,7 +300,7 @@ database_id = "REEMPLAZAR_CON_TU_ID"
 3. Aplica el esquema en remoto:
 
 ```powershell
-npx wrangler@latest d1 execute oraculo-brujita-db --remote --file=worker/schema.sql
+npx wrangler@latest d1 execute oraculo-brujita-db --remote --file=services/worker/schema.sql
 npx wrangler@latest deploy
 ```
 
@@ -320,21 +322,21 @@ Abre `index.html?demo=1` para entrar directo a la cámara sin validar código. E
 ├── .env.example                   # Plantilla de variables del bot
 ├── requirements.txt               # TikTokLive, edge-tts, requests, python-dotenv
 ├── index.html                     # Landing + flujo de la Cruz Celta (demo: ?demo=1)
-├── app.js                         # Lógica web y CONFIG editable
-├── reading-engine.js              # Prompt de síntesis breve, evaluarSintesis, frases por carta
-├── memory-engine.js               # Memoria, humanización y feedback
-├── ai-client.js                   # Cliente Ollama / OpenRouter
-├── storage.js                     # Persistencia local de preferencias, sesión e historial
-├── tarot-engine.js                # Mazo y tirada Cruz Celta (10 cartas)
-├── tarot-card-images.js           # Imágenes de las cartas
-├── ui-renderer.js                 # Componentes y renderizado de la web
+├── apps/                          # Dominio web (app, IA, UI y cartas)
+├── packages/                      # Núcleo compartido de tarot y contenido
+├── services/worker/               # API, esquema D1 y plantilla de Worker
+├── app.js                         # Wrapper de compatibilidad hacia apps/web/app.js
+├── reading-engine.js              # Wrapper hacia packages/tarot-core/
+├── memory-engine.js               # Wrapper hacia packages/tarot-core/
+├── ai-client.js                   # Wrapper hacia apps/web/
+├── storage.js                     # Persistencia local (permanece en raíz por ahora)
+├── tarot-engine.js                # Wrapper hacia packages/tarot-core/
+├── tarot-card-images.js           # Wrapper hacia apps/web/
+├── ui-renderer.js                 # Wrapper hacia apps/web/
 ├── style.css / landing.css        # Estilos de la app y de la landing
-├── wrangler.toml                  # Configuración real del Worker (KV, vars, ALLOWED_ORIGIN)
-├── worker/
-│   ├── src/index.js               # API: valida códigos, lecturas, feedback, pagos, admin
-│   ├── schema.sql                 # Esquema D1 (clientes_pagos, lecturas)
-│   └── wrangler.toml.example      # Plantilla de referencia para D1 y variables
-├── overlay_live.html              # Escena OBS del directo (3 cartas progresivas, sin avatar)
+├── wrangler.toml                  # Apunta a services/worker/src/index.js
+├── worker/src/index.js            # Wrapper de compatibilidad del Worker
+├── overlay_live.html              # Escena OBS del directo (avatar + 3 cartas progresivas)
 ├── overlay_state.json             # Estado que escribe el bot para el overlay (ignorado en git)
 ├── overlay_live.txt               # Salida de texto para OBS (alternativa, ignorada en git)
 ├── contenido_clips.py             # Genera briefs de clips en clips_sugeridos.md
@@ -344,7 +346,7 @@ Abre `index.html?demo=1` para entrar directo a la cámara sin validar código. E
 ├── assets/cartas/                 # Imágenes del mazo
 ├── docs/                          # Planes, validación del Worker y notas de diseño
 ├── tests/                         # Pruebas Node (node --test) y Python (unittest) + smokes
-├── assets/avatar-brujita.svg      # Avatar anterior (sin usar)
+├── assets/avatar-brujita.svg      # Avatar vectorial de La Brujita (reposo, lectura y regalos)
 └── README.md                      # Este archivo
 ```
 

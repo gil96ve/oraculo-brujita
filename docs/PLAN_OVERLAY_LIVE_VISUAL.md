@@ -8,8 +8,8 @@ Escena OBS 1080×1920 (9:16) que se muestra durante el live de Tarot (3 cartas, 
 
 ## 2. Visión actual de la escena
 
-Flujo en columna (flex del `#scene`, que respeta `--safe-top: 150px`, `--safe-bottom: 300px`, `--safe-x: 64px`):
-- Marca/handle (arriba).
+Flujo en columna (flex del `#scene`, que respeta `--safe-top: 150px`, `--safe-bottom: 300px`, `--safe-x: 100px` en el ajuste actual):
+- Avatar compacto + marca/handle (arriba); en reposo, avatar grande con el gancho “¿Tienes una pregunta que no te deja dormir?” y una invitación opcional a regalar.
 - Bloque de consulta: `Consulta de {usuario}` + pregunta entre comillas.
 - Mesa: 3 slots/caras (boca abajo → reveladas según `carta_actual`).
 - Panel de voz: etiqueta "La brujita dice" + texto de lectura con typewriter (`ajustarVoz` ajusta el tamaño).
@@ -34,6 +34,10 @@ Flujo en columna (flex del `#scene`, que respeta `--safe-top: 150px`, `--safe-bo
    - Corrección: mesa con `padding: 0 32px`, `gap: 20px` y slots/cartas de 280px.
 
 **Estado: 4 y 5 aplicados** y verificados con capturas de `barajando`, `leyendo` y `fin`.
+
+**Ajuste lateral posterior (sin commitear):** `--safe-x: 100px`, título de 34px, mesa con `gap: 16px` y `padding: 0 16px`, slots/cartas de 250px. El objetivo es proteger el recorte lateral observado en el preview de TikTok; la confirmación en el preview real sigue pendiente.
+
+**Ajuste del pie (sin commitear):** `flex-wrap: nowrap`, CTA flexible con `min-width: 0` y flechas de tamaño fijo. Evita que las flechas pasen a líneas separadas y invadan la banda inferior.
 
 Lo demás verificado como correcto/consistente:
 - `#scene` padding usa las safe vars; `.idle` y `.gracias` también.
@@ -64,6 +68,7 @@ Lo demás verificado como correcto/consistente:
 ```
 
 **Principios y cambios concretos**
+- Avatar: `assets/avatar-brujita.svg`, original y vectorial; 260px en reposo, 96px en la cabecera durante la lectura y 180px en el agradecimiento. Animaciones suaves con `prefers-reduced-motion` respetado.
 - Gancho: en `leyendo`, la primera carta se voltea con un "zoom-in" dramático (una sola animación orquestada). **Aplicado:** `.slot.entrada` con `entrada-zoom` (700ms), tanto en el revelado progresivo como en el fallback.
 - Retención: texto de lectura carta por carta con pausas; en `fin`, texto completo visible y CTA prominente (más grande, glow dorado).
 - Regalos: **aplicado** en el pie con "¡Dale una estrella ♥ al usuario que más interactuó!".
@@ -78,12 +83,19 @@ Lo demás verificado como correcto/consistente:
 4. **Hecho:** la primera carta recibe `entrada` en el revelado progresivo y en el fallback.
 5. **Hecho:** los clamps y el revealed progresivo pasan las pruebas de overlay.
 6. **Hecho:** el título ya no se solapa con el badge de conexión.
-7. **Hecho:** las cartas rotadas respetan las bandas laterales.
+7. **Hecho local, pendiente de preview real:** las cartas rotadas respetan las bandas laterales simuladas; el preview de TikTok todavía muestra recorte.
+8. **Hecho:** el pie completo, incluidas las flechas, queda dentro de la banda inferior (`y<=1620`).
+9. **Hecho:** el avatar aparece en reposo, lectura y agradecimiento; el gancho invita a preguntar y la invitación de regalo es visual, sin cambiar el audio del bot.
 
 ## 6. Verificación
 
-- `node --test tests/overlay-progressive.test.mjs` → 5/5.
-- Suite completa `node --test tests` → 76/76.
-- `python -m unittest discover -v` → 26/26 OK.
-- Playwright 1080×1920: capturas de `barajando`, `leyendo` y `fin`; sin solape título/badge, cartas dentro de `x=64–1016` y CTA dentro de la banda inferior; consola sin errores.
-- La comprobación visual en OBS/TikTok LIVE sigue pendiente de confirmación por el usuario.
+- `node --test tests/overlay-progressive.test.mjs` → 6/6.
+- Suite completa `node --test tests` → 77/77.
+- `.venv/Scripts/python.exe -m unittest discover -v` → 26/26 OK.
+- Playwright (Python del sistema, 1080×1920, estado `fin`): 3 cartas reveladas, texto y CTA presentes, consola sin errores. Con el recorte lateral simulado de TikTok (`x=96.92–983.08`), las cartas quedan en `x=149–931` y los bloques principales dentro del recorte.
+- La comprobación del pie falló antes del ajuste (`y=1655`) y pasa después (`y=1620`), también con el CTA predeterminado y las flechas en la misma línea.
+- SVG: XML válido y render no vacío a 120, 280 y 320 px; las tres imágenes del overlay cargan con `naturalWidth=320` y consola sin errores.
+- Playwright 1080×1920: estados `idle`, `barajando`, `leyendo`, `fin` y `gracias` capturados; avatar visible en reposo, lectura y regalo, sin desbordes estructurales detectados.
+- La prueba de cola que escribía el estado real quedó aislada con `escribir_estado` mock; el `.tmp` generado se preservó fuera del repo.
+- El servidor local responde HTTP 200 en `http://127.0.0.1:8000/overlay_live.html`. OBS recibió el clic en **Actualizar**, pero Orca lo marcó sin verificar y la captura no mostró un cambio claro.
+- La última captura real de TikTok (antes del avatar nuevo) mostraba recorte lateral persistente en título, consulta y metas. El refresh interno no pudo enviarse porque Windows devolvió `window_not_focused`; el preview con el avatar nuevo sigue pendiente y el LIVE no se inició (`0/30`).

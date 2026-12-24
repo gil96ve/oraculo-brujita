@@ -52,14 +52,14 @@ Orca no muestra estos servicios como proveedores nativos en el catálogo consult
 
 ## Estado aplicado en este workspace (2026-12-22)
 
-- Se creó `opencode.json` con los providers `one-ai-api-key`, `inferway` y `malibu`, sin cambiar el modelo predeterminado.
+- Se creó `opencode.json` en el formato actual `providers` con `one-ai-api-key`, `inferway` y `malibu`, sin cambiar el modelo predeterminado.
 - `opencode models` y `orca agent models --agent opencode --worktree current --json` confirman 4 modelos de One AI API Key, 1 de Inferway y 4 de Malibu.
 - No se modificó la configuración global de Orca ni se realizaron peticiones autenticadas.
-- Las llamadas autenticadas siguen pendientes porque `ONEAIAPIKEY_API_KEY`, `INFERWAY_API_KEY` y `MALIBU_API_KEY` no están configuradas en el entorno. No se leyó `.env`.
+- Las llamadas autenticadas siguen pendientes porque las credenciales no están configuradas. No se leyó `.env`.
 - `mcp.inferway.example.json` permanece como plantilla no aplicada.
 
 ### Pasos pendientes
 
 1. El usuario crea las cuentas y claves en las consolas oficiales; no compartirlas en el chat ni en documentos.
-2. Configurar las variables de entorno en el entorno seguro de Orca/OpenCode.
+2. Configurar las credenciales con `/connect` en OpenCode o con las variables de entorno en el entorno seguro de Orca/OpenCode.
 3. Probar un modelo por servicio y revisar términos, privacidad, costes y límites.

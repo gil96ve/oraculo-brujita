@@ -24,7 +24,7 @@ import sys
 from pathlib import Path
 
 ENV_FILE = Path(".env")
-APP_JS = Path("app.js")
+APP_JS = Path("apps/web/app.js")
 
 # Valores por defecto
 DEFAULTS = {

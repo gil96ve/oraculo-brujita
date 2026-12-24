@@ -281,3 +281,10 @@ test("pasar de leyendo a fin antes de 300 ms no borra el texto de cierre", async
   assert.equal(body.dataset.etapa, "fin");
   assert.equal(getElementById("voz-texto").textContent, "Cierre completo.");
 });
+
+test("la escena incluye avatar, gancho de pregunta e invitación de regalo", () => {
+  assert.match(html, /assets\/avatar-brujita\.svg/);
+  assert.match(html, /class="avatar-mini"/);
+  assert.match(html, /¿Tienes una pregunta que no te deja dormir\?/);
+  assert.match(html, /regálame una estrella/);
+});

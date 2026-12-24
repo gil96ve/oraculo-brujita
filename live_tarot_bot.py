@@ -71,6 +71,27 @@ from contenido_clips import registrar_clip, registrar_gracias
 
 load_dotenv()
 
+
+def _cargar_contrato() -> dict:
+    inicio = Path(__file__).resolve().parent
+    for carpeta in (inicio, *inicio.parents):
+        ruta = carpeta / "packages" / "tarot-core" / "contract.json"
+        if ruta.is_file():
+            return json.loads(ruta.read_text(encoding="utf-8"))
+    raise FileNotFoundError("No se encontró packages/tarot-core/contract.json")
+
+
+CONTRACT = _cargar_contrato()
+PROMPTS = CONTRACT["prompts"]
+
+
+def render_prompt(template, values):
+    resultado = str(template)
+    for clave, valor in values.items():
+        reemplazo = "" if valor is None else str(valor)
+        resultado = resultado.replace("{{" + str(clave) + "}}", reemplazo)
+    return resultado
+
 # La consola de Windows usa cp1252 por defecto y puede romper el bot al imprimir
 # acentos o caracteres del modelo. Forzamos UTF-8 tolerante.
 for _flujo in (sys.stdout, sys.stderr):
@@ -83,6 +104,9 @@ for _flujo in (sys.stdout, sys.stderr):
 TIKTOK_USERNAME = os.getenv("TIKTOK_USERNAME", "@tu_usuario_tiktok")
 OLLAMA_URL = os.getenv("OLLAMA_URL", "http://localhost:11434/api/generate")
 MODELO_OLLAMA = os.getenv("MODELO_OLLAMA", "llama3.2:3b")
+OPENROUTER_URL = os.getenv("OPENROUTER_URL", "https://openrouter.ai/api/v1/chat/completions")
+OPENROUTER_API_KEY = os.getenv("OPENROUTER_API_KEY", "")
+OPENROUTER_MODEL = os.getenv("OPENROUTER_MODEL", "")
 VOZ_AVATAR = os.getenv("VOZ_AVATAR", "es-ES-ElviraNeural")
 COMANDO_TIRADA = os.getenv("COMANDO_TIRADA", "!tarot").lower()
 COOLDOWN_SEGUNDOS = int(os.getenv("COOLDOWN_SEGUNDOS", "45"))
@@ -130,7 +154,14 @@ FRASES_GRACIAS = [
     "Gracias, {usuario}, por el regalo: {regalo}. El oráculo toma nota y te lo devuelve en bendiciones.",
     "{usuario}, recibí tu regalo: {regalo}. Gracias por sostener este live, mi amor. Ahora sí, tu lectura.",
 ]
-POSICIONES_3 = ["1. Raíz Oculta", "2. Bloqueo Actual", "3. Desenlace Inmediato"]
+POSICIONES_3 = [
+    posicion["label"]
+    for posicion in CONTRACT["spreads"]["live_3"]["positions"]
+]
+ROLES_CARTA_3 = [
+    posicion.get("prompt") or f'{posicion["role"]} ({posicion["function"]})'
+    for posicion in CONTRACT["spreads"]["live_3"]["positions"]
+]
 
 # --- NUEVO: Configuración de flujo carta por carta (investigación UX) ---
 PAUSA_VISUAL_CARTA_SEG = float(os.getenv("PAUSA_VISUAL_CARTA_SEG", "3.0"))  # pausa antes de hablar cada carta
@@ -154,96 +185,21 @@ _PALABRAS_PREGUNTA = (
 
 # Baraja completa de 78 cartas
 ARC_MAYORES = [
-    ("0. El Loco", "Nuevos comienzos, salto de fe, espontaneidad", "Imprudencia, bloqueo, miedo a avanzar"),
-    ("I. El Mago", "Poder personal, iniciativa, recursos disponibles", "Manipulación, talento desperdiciado, engaño"),
-    ("II. La Sacerdotisa", "Intuición, secretos revelados, sabiduría interior", "Secretos ocultos, desconexión, superficialidad"),
-    ("III. La Emperatriz", "Abundancia, fertilidad, creación, atracción", "Dependencia, bloqueo creativo, estancamiento"),
-    ("IV. El Emperador", "Estructura, autoridad, estabilidad, control", "Rigidez, tiranía, falta de disciplina"),
-    ("V. El Sumo Sacerdote", "Tradición, consejo sabio, compromiso formal", "Dogmatismo, rebeldía sin causa, mal consejo"),
-    ("VI. Los Enamorados", "Elección importante, unión, alineación de valores", "Indecisión, desarmonía, tentación engañosa"),
-    ("VII. El Carro", "Victoria por voluntad, avance rápido, determinación", "Falta de dirección, agresión, pérdida de control"),
-    ("VIII. La Fuerza", "Dominio interno, coraje suave, resiliencia", "Duda propia, debilidad, impulsividad"),
-    ("IX. El Ermitaño", "Introspección, búsqueda de verdad, pausa necesaria", "Aislamiento excesivo, soledad no deseada"),
-    ("X. La Rueda de la Fortuna", "Cambio de ciclo, destino, golpe de suerte", "Resistencia al cambio, mala racha pasajera"),
-    ("XI. La Justicia", "Verdad, equilibrio, consecuencia kármica justa", "Injusticia, desequilibrio, evitar responsabilidad"),
-    ("XII. El Colgado", "Nueva perspectiva, pausa estratégica, entrega", "Estancamiento inútil, sacrificio en vano"),
-    ("XIII. La Muerte", "Transformación profunda, cierre definitivo, renacer", "Miedo a soltar, resistencia al fin de ciclo"),
-    ("XIV. La Templanza", "Alquimia, paciencia, sanación y equilibrio", "Excesos, impaciencia, falta de armonía"),
-    ("XV. El Diablo", "Atadura, deseo intenso, obsesión o apego material", "Liberación de cadenas, despertar de un vicio"),
-    ("XVI. La Torre", "Ruptura repentina, revelación brusca, caída de falsedades", "Evitar lo inevitable, miedo al desastre"),
-    ("XVII. La Estrella", "Esperanza, guía, renovación y claridad", "Desánimo, falta de fe, desconexión"),
-    ("XVIII. La Luna", "Ilusiones, miedos subconscientes, engaño oculto", "Claridad tras la confusión, verdad que sale a la luz"),
-    ("XIX. El Sol", "Éxito rotundo, vitalidad, verdad y alegría", "Optimismo ciego, éxito retrasado"),
-    ("XX. El Juicio", "Llamado interior, renacimiento, decisión definitiva", "Duda, negarse a escuchar la verdad"),
-    ("XXI. El Mundo", "Culminación exitosa, cierre de ciclo, plenitud", "Ciclo inconcluso, falta de cierre")
+    (carta["nombre"], carta["der"], carta["inv"])
+    for carta in CONTRACT["deck"]
+    if carta.get("tipo") == "mayor"
 ]
 
-PALOS = {
-    "Bastos": ("Fuego/Acción", [
-        ("As", "Impulso creativo, inicio apasionado", "Falta de energía, retraso"),
-        ("Dos", "Planificación, visión futura", "Miedo a salir de zona de confort"),
-        ("Tres", "Expansión, primeros frutos", "Obstáculos en planes, demoras"),
-        ("Cuatro", "Celebración, estabilidad hogar", "Inestabilidad, tensión interna"),
-        ("Cinco", "Competencia, roce de egos", "Evitar conflicto, caos interno"),
-        ("Seis", "Triunfo público, reconocimiento", "Ego herido, caída tras éxito"),
-        ("Siete", "Defensa de posición, coraje", "Rendirse ante presión"),
-        ("Ocho", "Rapidez, noticias inmediatas", "Frenazo, malentendidos"),
-        ("Nueve", "Resistencia final, cautela", "Agotamiento, paranoia"),
-        ("Diez", "Sobrecarga de responsabilidades", "Soltar cargas, delegar"),
-        ("Sota", "Noticia entusiasta, exploración", "Inmadurez, impulsividad"),
-        ("Caballero", "Acción veloz, aventura, pasión", "Imprudencia, inconstancia"),
-        ("Reina", "Carisma, magnetismo, liderazgo", "Celos, temperamento explosivo"),
-        ("Rey", "Visión empresarial, dominio", "Autoritarismo, intolerancia")
-    ]),
-    "Copas": ("Agua/Emociones", [
-        ("As", "Nuevo amor, apertura emocional", "Bloqueo afectivo, vacío"),
-        ("Dos", "Conexión mutua, alianza", "Desacuerdo, ruptura de vínculo"),
-        ("Tres", "Celebración con amigos, alegría", "Excesos, chismes en grupo"),
-        ("Cuatro", "Apatía, rechazar oportunidad", "Despertar emocional, aceptar ayuda"),
-        ("Cinco", "Duelo, enfocarse en la pérdida", "Aceptación, mirar lo que queda"),
-        ("Seis", "Nostalgia, recuerdos del pasado", "Vivir atrapado en el ayer"),
-        ("Siete", "Ilusiones, muchas opciones", "Claridad, elegir con realismo"),
-        ("Ocho", "Alejarse en busca de sentido", "Miedo a abandonar lo conocido"),
-        ("Nueve", "Deseo cumplido, satisfacción", "Insatisfacción oculta, exceso"),
-        ("Diez", "Plenitud familiar, armonía", "Tensión doméstica, ruptura"),
-        ("Sota", "Mensaje romántico, sensibilidad", "Inmadurez emocional, drama"),
-        ("Caballero", "Propuesta romántica, encanto", "Seducción vacía, engaño"),
-        ("Reina", "Empatía profunda, intuición", "Dependencia emocional, victimismo"),
-        ("Rey", "Madurez emocional, calma", "Frialdad, manipulación afectiva")
-    ]),
-    "Espadas": ("Aire/Mente", [
-        ("As", "Claridad mental, verdad cortante", "Confusión, uso cruel de palabras"),
-        ("Dos", "Bloqueo por indecisión", "Tomar decisión difícil, ver verdad"),
-        ("Tres", "Dolor emocional, decepción", "Sanación tras herida, perdón"),
-        ("Cuatro", "Descanso mental, tregua", "Agotamiento extremo, estrés"),
-        ("Cinco", "Conflicto sin ganadores, ego", "Reconciliación, soltar orgullo"),
-        ("Seis", "Transición hacia aguas calmas", "Resistencia a dejar problemas"),
-        ("Siete", "Estrategia oculta, astucia", "Confesión, ser descubierto"),
-        ("Ocho", "Parálisis mental autoimpuesta", "Liberarse de miedos mentales"),
-        ("Nueve", "Ansiedad nocturna, culpa", "Alivio, pedir ayuda, esperanza"),
-        ("Diez", "Fin doloroso, tocar fondo", "Recuperación lenta, sobrevivir"),
-        ("Sota", "Vigilancia, mente curiosa", "Espionaje, rumores hirientes"),
-        ("Caballero", "Acción mental rápida, directo", "Impulsividad verbal, agresión"),
-        ("Reina", "Objetividad, límites claros", "Frialdad extrema, rencor"),
-        ("Rey", "Autoridad intelectual, justicia", "Abuso de poder, crueldad")
-    ]),
-    "Oros": ("Tierra/Materia", [
-        ("As", "Oportunidad financiera, semilla", "Oportunidad perdida, codicia"),
-        ("Dos", "Equilibrio de recursos, adaptación", "Desorganización financiera"),
-        ("Tres", "Trabajo en equipo, maestría", "Falta de cooperación, mediocridad"),
-        ("Cuatro", "Ahorro, control material", "Avaricia, miedo a perder"),
-        ("Cinco", "Carencia temporal, aislamiento", "Recuperación económica, apoyo"),
-        ("Seis", "Generosidad, intercambio justo", "Deudas, caridad interesada"),
-        ("Siete", "Paciencia, evaluar cosecha", "Impaciencia, mala inversión"),
-        ("Ocho", "Dedicación, perfeccionar oficio", "Perfeccionismo estéril, rutina"),
-        ("Nueve", "Independencia material, lujo", "Dependencia económica, apariencia"),
-        ("Diez", "Legado, estabilidad patrimonial", "Pérdida familiar, disputa herencia"),
-        ("Sota", "Estudio, noticia de dinero", "Falta de enfoque, pereza"),
-        ("Caballero", "Constancia, avance seguro", "Estancamiento, terquedad"),
-        ("Reina", "Prosperidad, cuidado práctico", "Materialismo excesivo, descuido"),
-        ("Rey", "Éxito material, abundancia", "Corrupción, obsesión por dinero")
-    ])
-}
+PALOS = {}
+for carta in CONTRACT["deck"]:
+    if carta.get("tipo") != "menor":
+        continue
+    palo = carta["palo"]
+    if palo not in PALOS:
+        PALOS[palo] = (carta["elemento"], [])
+    PALOS[palo][1].append(
+        (carta["numero"], carta["der"], carta["inv"])
+    )
 
 
 def construir_mazo():
@@ -536,7 +492,7 @@ def escribir_estado(etapa: str, usuario: str, pregunta: str, tirada: list,
                     lectura: str | None = None, ronda: int | None = None,
                     match: tuple[str, str] | None = None,
                     carta_actual: int | None = None) -> int:
-    """Publica el estado de la lectura para overlay_live.html (escena OBS sin avatar).
+    """Publica el estado de la lectura para overlay_live.html (escena OBS con avatar).
 
     etapas: "barajando" (cartas boca abajo) -> "leyendo" (cartas reveladas + texto)
             -> "fin" (se mantiene la tirada hasta la siguiente consulta).
@@ -947,6 +903,76 @@ def solo_interpretacion(interpretacion: str) -> str:
     return texto
 
 
+def consultar_modelo(prompt, *, min_words=1, num_predict=110, num_ctx=768,
+                     temperature=0.6, timeout=None):
+    """Consulta Ollama y usa OpenRouter como respaldo sin exponer credenciales."""
+    espera = MAX_ESPERA_IA if timeout is None else timeout
+    textos = []
+
+    try:
+        res = requests.post(
+            OLLAMA_URL,
+            json={
+                "model": MODELO_OLLAMA,
+                "prompt": prompt,
+                "stream": False,
+                "keep_alive": "30m",
+                "options": {
+                    "temperature": temperature,
+                    "num_predict": num_predict,
+                    "num_ctx": num_ctx,
+                    "top_k": 40,
+                    "top_p": 0.9,
+                },
+            },
+            timeout=espera,
+        )
+        res.raise_for_status()
+        texto = res.json().get("response", "") or ""
+        if not isinstance(texto, str):
+            texto = ""
+        texto = limpiar_texto_ia(texto)
+        if texto:
+            textos.append(texto)
+            if len(texto.split()) >= min_words:
+                return texto
+    except Exception:
+        print("[AVISO IA]: Ollama no disponible")
+
+    if OPENROUTER_API_KEY and OPENROUTER_MODEL:
+        try:
+            res = requests.post(
+                OPENROUTER_URL,
+                headers={"Authorization": f"Bearer {OPENROUTER_API_KEY}"},
+                json={
+                    "model": OPENROUTER_MODEL,
+                    "messages": [{"role": "user", "content": prompt}],
+                    "max_tokens": num_predict,
+                    "temperature": temperature,
+                },
+                timeout=espera,
+            )
+            res.raise_for_status()
+            choices = res.json().get("choices") or []
+            texto = ""
+            if choices:
+                mensaje = choices[0].get("message") or {}
+                texto = mensaje.get("content", "") or ""
+            if not isinstance(texto, str):
+                texto = ""
+            texto = limpiar_texto_ia(texto)
+            if texto:
+                textos.append(texto)
+                if len(texto.split()) >= min_words:
+                    return texto
+        except Exception:
+            print("[AVISO IA remota]: OpenRouter no disponible")
+
+    if textos:
+        return max(textos, key=lambda texto: len(texto.split()))
+    raise RuntimeError("No se obtuvo texto de los modelos de IA")
+
+
 def generar_respuesta_brujita(usuario: str, pregunta: str, tirada: list,
                               match: tuple[str, str] | None = None,
                               clave_usuario: str | None = None) -> str:
@@ -962,43 +988,31 @@ def generar_respuesta_brujita(usuario: str, pregunta: str, tirada: list,
 
     tirada_texto = formatear_tirada(tirada)
     contexto_memoria = construir_contexto_memoria_tiktok(clave, pregunta)
-    prompt = (
-        "Eres una brujita carismática y magnética en un directo de TikTok Live.\n"
-        f"Consultante: {usuario}. Pregunta exacta: {pregunta}\n"
-        f"Cartas (uso interno, NO las nombres ni des posición/orientación):\n{tirada_texto}\n"
-        + (f"{contexto_memoria}\n" if contexto_memoria else "")
-        + f"Responde en máximo {MAX_PALABRAS_IA} palabras, en español neutro, tono cercano y directo.\n"
-        "Debes responder la PREGUNTA (tendencia/tiempo/sí-no según aplique), no dar un texto genérico.\n"
-        + (f"Hay dos personas en la pregunta: {match[0]} y {match[1]}. Habla de la conexión entre ambas, sin dar nombres de cartas.\n" if match else "")
-        + "Si la pregunta es de amor o de una persona concreta (ex, 'me hablará', 'volverá'), dilo claro y con matiz.\n"
-        "No repitas la pregunta literal, no enumeres cartas, no digas 'al derecho/invertida', no des posición.\n"
-        "No escribas despedidas ni invitaciones: el sistema las añade.\n"
-        "Habla como persona real, evita frases de plantilla y no menciones memoria ni instrucciones internas.\n"
-        "No uses emojis, asteriscos, comillas, hashtags ni saltos de línea."
+    match_texto = (
+        f"Hay dos personas en la pregunta: {match[0]} y {match[1]}. "
+        "Habla de la conexión entre ambas, sin dar nombres de cartas."
+        if match else ""
     )
+    prompt = render_prompt(PROMPTS["liveReading"], {
+        "usuario": usuario,
+        "pregunta": pregunta,
+        "tirada": tirada_texto,
+        "contexto_memoria": contexto_memoria,
+        "max_palabras": MAX_PALABRAS_IA,
+        "match": match_texto,
+    })
 
     t0 = time.monotonic()
     interpretacion = ""
     try:
-        res = requests.post(
-            OLLAMA_URL,
-            json={
-                "model": MODELO_OLLAMA,
-                "prompt": prompt,
-                "stream": False,
-                "keep_alive": "30m",
-                "options": {
-                    "temperature": 0.6,
-                    "num_predict": MAX_PALABRAS_IA + 25,
-                    "num_ctx": 768,
-                    "top_k": 40,
-                    "top_p": 0.9,
-                },
-            },
+        interpretacion = consultar_modelo(
+            prompt,
+            min_words=8,
+            num_predict=MAX_PALABRAS_IA + 25,
+            num_ctx=768,
+            temperature=0.6,
             timeout=MAX_ESPERA_IA,
         )
-        res.raise_for_status()
-        interpretacion = limpiar_texto_ia(res.json().get("response", ""))
     except Exception as exc:
         print(f"[AVISO IA]: {exc}")
 
@@ -1032,44 +1046,25 @@ def generar_interpretacion_carta(carta: dict, pregunta: str, usuario: str, indic
     if _modo_actual == "rapida":
         return _interpretacion_carta_plantilla(carta, pregunta, usuario, indice)
 
-    rol_carta = ["raíz (qué sostiene la situación)", "bloqueo (qué frena ahora)", "tendencia (qué se abre si nada cambia)"][min(indice, 2)]
-    prompt = (
-        "Eres tarotista en directo de TikTok. Responde SOLO con la interpretación, sin saludo.\n"
-        f"Pregunta del consultante: {pregunta}\n"
-        f"Carta ({rol_carta}): {carta['nombre']}. Significado base (interno): {carta['significado']}\n"
-        "Reglas:\n"
-        "- Responde la pregunta usando esta carta; no des definición genérica.\n"
-        "- 1-2 frases cortas (máx 35 palabras total). Español neutro. Primera persona como tarotista (yo percibo/siento), pero la vida es del consultante: di 'tu situación', nunca 'mi situación'.\n"
-        "- Lenguaje condicional: podría, tiende a, sugiere, se abre.\n"
-        "- Si nombras la carta, usa el artículo correcto; nunca cambies el nombre de la carta dada.\n"
-        "- Prohibido: saludo, nombre del consultante, posición, 'invertida/al derecho', emojis, comillas, hashtags, consejos médicos/legales/financieros.\n"
-        "- Termina siempre la última frase con punto; no dejes palabras ni frases cortadas.\n"
-        "- No empieces con 'En este momento' ni con 'Tu situación sugiere'; varía el inicio de cada carta.\n"
-        "Interpretación:"
-    )
+    rol_carta = ROLES_CARTA_3[min(indice, len(ROLES_CARTA_3) - 1)]
+    prompt = render_prompt(PROMPTS["liveCard"], {
+        "pregunta": pregunta,
+        "rol_carta": rol_carta,
+        "nombre_carta": carta["nombre"],
+        "significado": carta["significado"],
+    })
 
     t0 = time.monotonic()
     interpretacion = ""
     try:
-        res = requests.post(
-            OLLAMA_URL,
-            json={
-                "model": MODELO_OLLAMA,
-                "prompt": prompt,
-                "stream": False,
-                "keep_alive": "30m",
-                "options": {
-                    "temperature": 0.65,
-                    "num_predict": 110,
-                    "num_ctx": 768,
-                    "top_k": 40,
-                    "top_p": 0.9,
-                },
-            },
+        interpretacion = consultar_modelo(
+            prompt,
+            min_words=4,
+            num_predict=110,
+            num_ctx=768,
+            temperature=0.65,
             timeout=MAX_ESPERA_IA,
         )
-        res.raise_for_status()
-        interpretacion = limpiar_texto_ia(res.json().get("response", ""))
     except Exception as exc:
         print(f"[AVISO IA carta {indice+1}]: {exc}")
 
@@ -1121,38 +1116,20 @@ def _generar_sintesis_final(tirada: list, pregunta: str, usuario: str, interpret
     cartas = "; ".join(
         f"{c.get('nombre', 'carta')} ({c.get('significado', '')})" for c in tirada
     )
-    prompt = (
-        "Eres tarotista en directo de TikTok. Responde SOLO con la síntesis, sin saludo.\n"
-        f"Pregunta: {pregunta}\n"
-        f"Cartas salidas (uso interno, no las nombres): {cartas}\n"
-        "Reglas:\n"
-        "- 1 frase (máx 25 palabras) que responda la pregunta con tendencia general.\n"
-        "- Lenguaje condicional: podría, tiende a, si nada cambia.\n"
-        "- Cierra devolviendo agencia (la decisión es tuya / observa y decide).\n"
-        "- Prohibido: saludo, nombres de carta, CTA, despedida, emojis, comillas, consejos médicos/legales/financieros.\n"
-        "Síntesis:"
-    )
+    prompt = render_prompt(PROMPTS["liveSynthesis"], {
+        "pregunta": pregunta,
+        "cartas": cartas,
+    })
 
     try:
-        res = requests.post(
-            OLLAMA_URL,
-            json={
-                "model": MODELO_OLLAMA,
-                "prompt": prompt,
-                "stream": False,
-                "keep_alive": "30m",
-                "options": {
-                    "temperature": 0.6,
-                    "num_predict": 90,
-                    "num_ctx": 768,
-                    "top_k": 40,
-                    "top_p": 0.9,
-                },
-            },
+        sintesis = consultar_modelo(
+            prompt,
+            min_words=4,
+            num_predict=90,
+            num_ctx=768,
+            temperature=0.6,
             timeout=MAX_ESPERA_IA,
         )
-        res.raise_for_status()
-        sintesis = limpiar_texto_ia(res.json().get("response", ""))
         if len(sintesis.split()) < 4:
             raise ValueError("síntesis muy corta")
     except Exception:

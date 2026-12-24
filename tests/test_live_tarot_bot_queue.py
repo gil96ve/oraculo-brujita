@@ -61,6 +61,7 @@ class ConsultaQueueTests(unittest.IsolatedAsyncioTestCase):
         with (
             patch.object(live_tarot_bot, "_cola_consultas", queue),
             patch.object(live_tarot_bot, "procesar_consulta", process_consultation),
+            patch.object(live_tarot_bot, "escribir_estado"),
             patch.object(live_tarot_bot.asyncio, "sleep", new_callable=AsyncMock),
         ):
             await live_tarot_bot.procesar_cola()

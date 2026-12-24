@@ -1,39 +1,94 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" width="240" height="240">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 320" width="320" height="320" role="img" aria-labelledby="avatar-title avatar-desc">
+  <title id="avatar-title">La Brujita del Oráculo</title>
+  <desc id="avatar-desc">Busto simpático de una brujita con sombrero puntiagudo, banda dorada, cabello oscuro, capa púrpura y una carta con brillo dorado.</desc>
   <defs>
-    <radialGradient id="bg" cx="50%" cy="40%" r="65%">
-      <stop offset="0%" stop-color="#3b1d54"/>
-      <stop offset="100%" stop-color="#120918"/>
-    </radialGradient>
-    <linearGradient id="gold" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#f7dc88"/>
-      <stop offset="100%" stop-color="#b8891b"/>
+    <linearGradient id="hat" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#4a2b63"/>
+      <stop offset="55%" stop-color="#2c183f"/>
+      <stop offset="100%" stop-color="#180e26"/>
     </linearGradient>
+    <linearGradient id="cape" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#8250a6"/>
+      <stop offset="50%" stop-color="#59307b"/>
+      <stop offset="100%" stop-color="#321a4b"/>
+    </linearGradient>
+    <linearGradient id="gold" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#fff0a6"/>
+      <stop offset="45%" stop-color="#f4c95d"/>
+      <stop offset="100%" stop-color="#b87916"/>
+    </linearGradient>
+    <linearGradient id="skin" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#ffe7cb"/>
+      <stop offset="100%" stop-color="#f2b98e"/>
+    </linearGradient>
+    <linearGradient id="card" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#493063"/>
+      <stop offset="100%" stop-color="#1b1030"/>
+    </linearGradient>
+    <radialGradient id="card-aura" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#ffe98a" stop-opacity="0.55"/>
+      <stop offset="55%" stop-color="#f4c95d" stop-opacity="0.18"/>
+      <stop offset="100%" stop-color="#f4c95d" stop-opacity="0"/>
+    </radialGradient>
   </defs>
-  <rect width="240" height="240" fill="url(#bg)"/>
-  <!-- Moon halo -->
-  <circle cx="120" cy="110" r="72" fill="none" stroke="url(#gold)" stroke-width="2" stroke-opacity="0.45"/>
-  <path d="M168 58 A42 42 0 1 0 185 112 A32 32 0 1 1 168 58 Z" fill="url(#gold)" opacity="0.85"/>
-  <!-- Stars -->
-  <circle cx="52" cy="64" r="2.2" fill="#f7dc88"/>
-  <circle cx="192" cy="150" r="2" fill="#f7dc88"/>
-  <circle cx="62" cy="168" r="1.8" fill="#f7dc88"/>
-  <!-- Cloak / Shoulders -->
-  <path d="M55 240 C60 180, 90 165, 120 165 C150 165, 180 180, 185 240 Z" fill="#231033" stroke="url(#gold)" stroke-width="2"/>
-  <!-- Face -->
-  <ellipse cx="120" cy="122" rx="34" ry="40" fill="#f5d9c6"/>
-  <!-- Hair -->
-  <path d="M84 125 C82 85, 158 85, 156 125 C162 150, 166 175, 154 185 C150 155, 146 135, 120 130 C94 135, 90 155, 86 185 C74 175, 78 150, 84 125 Z" fill="#1b0d26"/>
-  <!-- Eyes & smile -->
-  <ellipse cx="107" cy="122" rx="4" ry="4.5" fill="#2b123f"/>
-  <ellipse cx="133" cy="122" rx="4" ry="4.5" fill="#2b123f"/>
-  <circle cx="108" cy="120.5" r="1.3" fill="#fff"/>
-  <circle cx="134" cy="120.5" r="1.3" fill="#fff"/>
-  <path d="M111 138 Q120 144 129 138" fill="none" stroke="#9e4d5c" stroke-width="2.2" stroke-linecap="round"/>
-  <!-- Witch Hat -->
-  <path d="M58 102 Q120 88 182 102 Q120 112 58 102 Z" fill="#180b24" stroke="url(#gold)" stroke-width="2"/>
-  <path d="M86 98 L118 28 L154 98 Z" fill="#211033" stroke="url(#gold)" stroke-width="2"/>
-  <path d="M90 91 L150 91 L148 97 L92 97 Z" fill="url(#gold)"/>
-  <!-- Glowing Tarot Card -->
-  <rect x="148" y="168" width="30" height="44" rx="4" transform="rotate(12 163 190)" fill="#2a153d" stroke="url(#gold)" stroke-width="2"/>
-  <polygon points="163,178 167,188 163,198 159,188" transform="rotate(12 163 190)" fill="url(#gold)"/>
+
+  <!-- Brillo local de la carta, sin filtros ni fondo opaco. -->
+  <circle cx="246" cy="222" r="62" fill="url(#card-aura)"/>
+
+  <!-- Capa púrpura. -->
+  <path d="M64 306 C70 262 96 236 130 226 L190 226 C226 238 250 264 256 306 Z" fill="url(#cape)" stroke="#1b102b" stroke-width="4" stroke-linejoin="round"/>
+  <path d="M112 236 L154 264 L196 236 L184 226 L154 248 L124 226 Z" fill="#2a173e"/>
+  <path d="M88 278 C98 260 110 250 126 244" fill="none" stroke="#9a62b5" stroke-opacity="0.45" stroke-width="4" stroke-linecap="round"/>
+  <path d="M220 278 C210 260 198 250 184 244" fill="none" stroke="#9a62b5" stroke-opacity="0.45" stroke-width="4" stroke-linecap="round"/>
+  <circle cx="154" cy="256" r="8" fill="url(#gold)" stroke="#7b4b18" stroke-width="2"/>
+
+  <!-- Cuello y cabello posterior. -->
+  <path d="M136 194 H172 V224 C164 236 144 236 136 224 Z" fill="url(#skin)" stroke="#6b3b4a" stroke-width="3"/>
+  <path d="M99 151 C92 105 116 78 154 78 C196 78 218 108 211 157 L219 207 C214 224 194 232 178 220 L130 220 C112 232 94 222 90 205 Z" fill="#21132f" stroke="#160d22" stroke-width="4" stroke-linejoin="round"/>
+
+  <!-- Orejas y rostro. -->
+  <circle cx="99" cy="157" r="11" fill="url(#skin)" stroke="#6b3b4a" stroke-width="3"/>
+  <circle cx="209" cy="157" r="11" fill="url(#skin)" stroke="#6b3b4a" stroke-width="3"/>
+  <ellipse cx="154" cy="153" rx="54" ry="61" fill="url(#skin)" stroke="#6b3b4a" stroke-width="3"/>
+
+  <!-- Mechones oscuros que enmarcan el rostro. -->
+  <path d="M105 119 C96 145 99 183 117 207 C112 176 119 145 137 124 C125 116 114 115 105 119 Z" fill="#21132f"/>
+  <path d="M203 119 C212 145 209 183 191 207 C196 176 189 145 171 124 C183 116 194 115 203 119 Z" fill="#21132f"/>
+  <path d="M111 111 C130 91 180 89 201 112 C177 102 137 102 111 111 Z" fill="#21132f"/>
+
+  <!-- Expresión amistosa. -->
+  <ellipse cx="119" cy="171" rx="8" ry="5" fill="#ef9292" opacity="0.42"/>
+  <ellipse cx="189" cy="171" rx="8" ry="5" fill="#ef9292" opacity="0.42"/>
+  <path d="M121 137 Q132 130 143 136" fill="none" stroke="#3a213d" stroke-width="4" stroke-linecap="round"/>
+  <path d="M165 136 Q176 130 187 137" fill="none" stroke="#3a213d" stroke-width="4" stroke-linecap="round"/>
+  <ellipse cx="132" cy="152" rx="6" ry="8" fill="#2a1738"/>
+  <ellipse cx="176" cy="152" rx="6" ry="8" fill="#2a1738"/>
+  <circle cx="130" cy="149" r="2" fill="#ffffff"/>
+  <circle cx="174" cy="149" r="2" fill="#ffffff"/>
+  <path d="M154 154 C150 161 150 166 157 167" fill="none" stroke="#c77f6b" stroke-width="3" stroke-linecap="round"/>
+  <path d="M135 178 Q154 194 174 177" fill="none" stroke="#8f3f58" stroke-width="4" stroke-linecap="round"/>
+
+  <!-- Sombrero puntiagudo, banda dorada y ala. -->
+  <path d="M108 105 C130 75 155 45 181 20 C174 49 185 77 204 105 Z" fill="url(#hat)" stroke="#160d22" stroke-width="4" stroke-linejoin="round"/>
+  <path d="M105 88 C137 81 177 82 207 91 L204 108 C173 100 137 100 108 108 Z" fill="url(#gold)" stroke="#7b4b18" stroke-width="2" stroke-linejoin="round"/>
+  <rect x="145" y="86" width="22" height="18" rx="3" fill="#2a1738" stroke="url(#gold)" stroke-width="3"/>
+  <rect x="151" y="91" width="10" height="8" rx="1" fill="url(#gold)"/>
+  <path d="M52 111 C80 96 116 94 154 98 C192 94 232 99 268 114 C244 131 202 137 158 132 C112 136 74 128 52 111 Z" fill="url(#hat)" stroke="#160d22" stroke-width="4" stroke-linejoin="round"/>
+  <path d="M62 113 C98 124 134 124 158 121 C190 125 224 122 256 114" fill="none" stroke="#8d5aa4" stroke-opacity="0.55" stroke-width="3" stroke-linecap="round"/>
+
+  <!-- Carta del oráculo con símbolo dorado. -->
+  <g transform="rotate(10 247 220)">
+    <rect x="222" y="184" width="50" height="72" rx="7" fill="url(#card)" stroke="url(#gold)" stroke-width="4"/>
+    <rect x="228" y="190" width="38" height="60" rx="4" fill="none" stroke="#f4c95d" stroke-opacity="0.55" stroke-width="1.5"/>
+    <path d="M247 200 L252 216 L268 221 L252 226 L247 242 L242 226 L226 221 L242 216 Z" fill="url(#gold)"/>
+    <circle cx="234" cy="197" r="2" fill="#f4c95d"/>
+    <circle cx="260" cy="243" r="2" fill="#f4c95d"/>
+  </g>
+  <path d="M207 249 C214 239 227 238 236 244 L245 253 C250 260 245 269 236 271 L219 275 C207 277 199 264 207 249 Z" fill="url(#skin)" stroke="#6b3b4a" stroke-width="3" stroke-linejoin="round"/>
+  <path d="M218 248 L232 260 M213 256 L227 267" fill="none" stroke="#c77f6b" stroke-width="2.5" stroke-linecap="round"/>
+
+  <!-- Acentos estelares dentro del lienzo. -->
+  <path d="M66 58 L69 66 L77 69 L69 72 L66 80 L63 72 L55 69 L63 66 Z" fill="url(#gold)" opacity="0.9"/>
+  <path d="M270 62 L272 68 L278 70 L272 72 L270 78 L268 72 L262 70 L268 68 Z" fill="url(#gold)" opacity="0.8"/>
+  <circle cx="286" cy="142" r="3" fill="#f4c95d"/>
 </svg>

@@ -10,7 +10,7 @@
 <style>
   /* ============================================================
      OVERLAY DE DIRECTO — 1080x1920 (TikTok LIVE vertical)
-     Sin avatar: la escena se centra en las cartas y en la voz.
+     Avatar + cartas + voz: la Brujita abre la conversación y acompaña la lectura.
      Fondo transparente para OBS. Añade ?fondo=1 para previsualizar.
      ============================================================ */
 
@@ -27,12 +27,12 @@
     --font-ui: "DM Sans", system-ui, sans-serif;
     --ease: cubic-bezier(0.16, 1, 0.3, 1);
 
-    /* Zonas seguras TikTok LIVE 9:16 (lienzo 1080x1920):
+    /* Zonas seguras TikTok LIVE (lienzo 1080x1920):
        cabecera superior, barra de comentario/regalo inferior y laterales.
-       Todo el contenido en flujo vive dentro de estas bandas. */
+       El margen lateral también protege el recorte vertical de TikTok. */
     --safe-top: 150px;
     --safe-bottom: 300px;
-    --safe-x: 64px;
+    --safe-x: 100px;
   }
 
   * { box-sizing: border-box; }
@@ -72,6 +72,8 @@
 
   /* ---------- Cabecera ---------- */
   .brand {
+    position: relative;
+    width: 100%;
     display: flex;
     flex-direction: column;
     align-items: center;
@@ -79,9 +81,49 @@
     flex: 0 0 auto;
   }
 
+  /* Avatar compacto: no altera la altura de la cabecera ni compite con el badge. */
+  .avatar-mini-wrap {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 96px;
+    height: 96px;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 300ms var(--ease);
+  }
+  body[data-etapa="barajando"] .avatar-mini-wrap,
+  body[data-etapa="leyendo"] .avatar-mini-wrap,
+  body[data-etapa="pausando"] .avatar-mini-wrap,
+  body[data-etapa="fin"] .avatar-mini-wrap { opacity: 1; }
+  .avatar-mini {
+    position: relative;
+    z-index: 1;
+    width: 96px;
+    height: 96px;
+    object-fit: contain;
+    filter: drop-shadow(0 8px 18px rgba(0, 0, 0, 0.65));
+    animation: avatar-breathe 4s ease-in-out infinite;
+  }
+  .avatar-halo {
+    position: absolute;
+    inset: -18px;
+    border-radius: 50%;
+    background: radial-gradient(circle, rgba(212, 122, 158, 0.28) 0%, rgba(201, 168, 76, 0.10) 45%, transparent 72%);
+    animation: halo-pulse 4s ease-in-out infinite;
+  }
+  @keyframes avatar-breathe {
+    0%, 100% { transform: translateY(0) scale(1); }
+    50% { transform: translateY(-5px) scale(1.025); }
+  }
+  @keyframes halo-pulse {
+    0%, 100% { opacity: 0.55; transform: scale(0.96); }
+    50% { opacity: 1; transform: scale(1.06); }
+  }
+
   .brand-title {
     font-family: var(--font-display);
-    font-size: 38px;
+    font-size: 34px;
     letter-spacing: 0.14em;
     text-transform: uppercase;
     color: var(--gold-pale);
@@ -165,14 +207,14 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    gap: 20px;
-    padding: 0 32px;
+    gap: 16px;
+    padding: 0 16px;
     perspective: 1800px;
     perspective-origin: 50% 40%;
   }
 
   .slot {
-    width: 280px;
+    width: 250px;
     display: flex;
     flex-direction: column;
     align-items: center;
@@ -234,7 +276,7 @@
 
   .card {
     position: relative;
-    width: 280px;
+    width: 250px;
     height: 430px;
     transform-style: preserve-3d;
     transition: transform 700ms var(--ease);
@@ -578,7 +620,7 @@
     margin: 30px auto 0;
     max-width: 100%;
     display: flex;
-    flex-wrap: wrap;
+    flex-wrap: nowrap;
     align-items: center;
     justify-content: center;
     gap: 8px 18px;
@@ -594,7 +636,8 @@
 
   body[data-etapa="fin"] .pie { opacity: 1; }
 
-  .pie .flecha { color: var(--rose); font-size: 30px; }
+  .pie #cta-texto { flex: 1 1 auto; min-width: 0; }
+  .pie .flecha { color: var(--rose); font-size: 30px; flex: 0 0 auto; }
 
   /* ---------- Estado reposo ---------- */
   .idle {
@@ -611,41 +654,81 @@
 
   body[data-etapa="idle"] .idle { opacity: 1; }
 
+  .idle-inner {
+    width: 100%;
+    max-width: 820px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+  }
+  .idle-avatar-wrap {
+    position: relative;
+    width: 260px;
+    height: 260px;
+    margin-bottom: 20px;
+    animation: avatar-arrival 700ms var(--ease) both;
+  }
+  .idle-avatar {
+    position: relative;
+    z-index: 1;
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    filter: drop-shadow(0 18px 32px rgba(0, 0, 0, 0.7));
+    animation: avatar-hover 5s ease-in-out infinite;
+  }
+  @keyframes avatar-arrival {
+    from { opacity: 0; transform: translateY(30px) scale(0.85); }
+    to { opacity: 1; transform: translateY(0) scale(1); }
+  }
+  @keyframes avatar-hover {
+    0%, 100% { transform: translateY(0) rotate(-1deg); }
+    50% { transform: translateY(-10px) rotate(1deg); }
+  }
+
   .idle-titulo {
     font-family: var(--font-display);
-    font-size: 62px;
+    font-size: 52px;
     line-height: 1.2;
     color: var(--gold-pale);
-    margin: 0 0 28px;
+    margin: 0 0 18px;
     max-width: 100%;
     overflow-wrap: anywhere;
     text-shadow: 0 0 40px rgba(201, 168, 76, 0.4), 0 6px 26px rgba(0, 0, 0, 0.9);
   }
 
   .idle-texto {
-    font-size: 38px;
-    line-height: 1.45;
+    font-size: 34px;
+    line-height: 1.35;
     color: #E6DAF0;
     margin: 0;
-    max-width: 100%;
+    max-width: 760px;
     overflow-wrap: anywhere;
     text-shadow: 0 3px 18px rgba(0, 0, 0, 0.9);
   }
 
   .idle-comando {
     display: inline-block;
-    margin-top: 34px;
-    padding: 18px 44px;
+    margin-top: 24px;
+    padding: 16px 32px;
     border-radius: 999px;
     border: 2px solid rgba(201, 168, 76, 0.65);
     background: rgba(20, 14, 26, 0.75);
     font-family: var(--font-display);
-    font-size: 42px;
-    letter-spacing: 0.08em;
+    font-size: 30px;
+    letter-spacing: 0.06em;
     color: var(--candle);
     max-width: 100%;
     overflow-wrap: anywhere;
     box-shadow: 0 0 30px rgba(201, 168, 76, 0.22);
+  }
+
+  .idle-gift {
+    margin: 22px 0 0;
+    font-size: 24px;
+    line-height: 1.3;
+    color: var(--rose);
+    text-shadow: 0 2px 12px rgba(0, 0, 0, 0.9);
   }
 
   /* Barajando: las cartas flotan suavemente */
@@ -684,6 +767,15 @@
     border-radius: 50%;
     background: radial-gradient(circle, rgba(212, 122, 158, 0.22) 0%, rgba(91, 42, 122, 0.16) 45%, transparent 70%);
     filter: blur(4px);
+  }
+
+  .gracias-avatar {
+    position: relative;
+    width: 180px;
+    height: 180px;
+    object-fit: contain;
+    filter: drop-shadow(0 14px 28px rgba(0, 0, 0, 0.65));
+    animation: avatar-arrival 600ms var(--ease) both;
   }
 
   .gracias-etiqueta {
@@ -758,7 +850,11 @@
 <body data-etapa="idle">
   <div id="scene">
 
-        <header class="brand">
+      <header class="brand">
+      <div class="avatar-mini-wrap" aria-hidden="true">
+        <span class="avatar-halo"></span>
+        <img class="avatar-mini" src="assets/avatar-brujita.svg" alt="" />
+      </div>
       <h1 class="brand-title">La Brujita del Oráculo</h1>
       <p class="brand-handle" id="brand-handle"></p>
       <div class="rule"></div>
@@ -811,14 +907,20 @@
     </aside>
 
     <div class="idle">
-      <div>
-        <p class="idle-titulo">El oráculo ya está aquí</p>
-        <p class="idle-texto">Escribe tu nombre + pregunta y te leo 3 cartas</p>
-        <div class="idle-comando" id="idle-comando">Escribe tu pregunta aquí</div>
+      <div class="idle-inner">
+        <div class="idle-avatar-wrap">
+          <span class="avatar-halo" aria-hidden="true"></span>
+          <img class="idle-avatar" src="assets/avatar-brujita.svg" alt="La Brujita del Oráculo" />
+        </div>
+        <p class="idle-titulo">¿Tienes una pregunta que no te deja dormir?</p>
+        <p class="idle-texto">Escríbela en el chat y te leo 3 cartas.</p>
+        <div class="idle-comando" id="idle-comando">Escribe tu nombre + pregunta en el chat</div>
+        <p class="idle-gift">♥ Si te gusta mi lectura, puedes regalarme una estrella</p>
       </div>
     </div>
 
     <section class="gracias" id="gracias" aria-live="polite">
+      <img class="gracias-avatar" src="assets/avatar-brujita.svg" alt="La Brujita agradece el regalo" />
       <p class="gracias-etiqueta">✦ Gracias por el regalo ✦</p>
       <p class="gracias-nombre" id="gracias-nombre"></p>
       <p class="gracias-regalo" id="gracias-regalo"></p>
@@ -829,7 +931,7 @@
 <script>
 /* ============================================================
    OVERLAY LIVE — lee overlay_state.json y dibuja la escena.
-   Sin avatar: cartas + voz + pregunta del consultante.
+   Avatar + cartas + voz + pregunta del consultante.
    ============================================================ */
 
 const params = new URLSearchParams(location.search);
@@ -839,6 +941,7 @@ const CON_FONDO = params.get("fondo") === "1";
 const INTERVALO_MS = 900;
 const HANDLE = (params.get("handle") || "").trim();
 const CTA = (params.get("cta") || "").trim();
+const GIFT_HOOK = "Si te gustó, regálame una estrella ♥";
 
 // Movimiento reducido: si el sistema pide menos movimiento (prefers-reduced-motion: reduce),
 // no escalonar el revelado ni la escritura de texto.
@@ -918,9 +1021,9 @@ if ($brandHandle) {
 if ($ctaTexto && CTA) $ctaTexto.textContent = CTA;
 if (document.getElementById('idle-comando')) {
   const idle = document.getElementById('idle-comando');
-  idle.textContent = HANDLE ? (HANDLE.startsWith('@')?HANDLE:'@'+HANDLE) + ' · escribe tu pregunta' : 'Escribe tu pregunta aquí';
+  idle.textContent = HANDLE ? (HANDLE.startsWith('@')?HANDLE:'@'+HANDLE) + ' · escribe tu pregunta' : 'Escribe tu nombre + pregunta en el chat';
 }
-if ($consultaHint && CTA) $consultaHint.textContent = 'Escribe tu nombre + pregunta · ' + CTA;
+if ($consultaHint) $consultaHint.textContent = `Escribe tu nombre + pregunta · ${GIFT_HOOK}`;
 
 /* ---------- Símbolos por palo (SVG inline, sin imágenes) ---------- */
 
@@ -1166,7 +1269,7 @@ async function consultarEstado() {
     if ($brandHandle) { $brandHandle.textContent = h ? (h.startsWith('@')?h:'@'+h) : ''; $brandHandle.style.display = h ? 'block':'none'; }
     const cta = ((estado && estado.cta) || CTA || '').trim();
     if ($ctaTexto && cta) $ctaTexto.textContent = cta;
-    if ($consultaHint && cta) $consultaHint.textContent = 'Escribe tu nombre + pregunta · ' + cta;
+    if ($consultaHint) $consultaHint.textContent = `Escribe tu nombre + pregunta · ${GIFT_HOOK}`;
     aplicarEstado(estado);
   } catch (error) {
     fallosSeguidos++;

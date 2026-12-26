@@ -12,7 +12,7 @@ Flujo en columna (flex del `#scene`, que respeta `--safe-top: 150px`, `--safe-bo
 - Avatar compacto + marca/handle (arriba); en reposo, avatar grande con el gancho “¿Tienes una pregunta que no te deja dormir?” y una invitación opcional a regalar.
 - Bloque de consulta: `Consulta de {usuario}` + pregunta entre comillas.
 - Mesa: 3 slots/caras (boca abajo → reveladas según `carta_actual`).
-- Panel de voz: etiqueta "La brujita dice" + texto de lectura con typewriter (`ajustarVoz` ajusta el tamaño).
+- Panel de voz: etiqueta "Oráculo Sereno dice" + texto de lectura con typewriter (`ajustarVoz` ajusta el tamaño).
 - Pie: CTA ("Lectura completa de 10 cartas · enlace en mi perfil · ¡Dale una estrella ♥ al usuario que más interactuó!").
 - Extras: meta panel (likes/compartidos/seguidores) en `barajando`/`pausando`; aviso emergente; badge de conexión; overlays de reposo y de agradecimiento.
 
@@ -60,7 +60,7 @@ Lo demás verificado como correcto/consistente:
 │ "¿Volverá mi ex?"  (fuente grande)
 │  ┌─ mesa: 3 cartas (boca abajo → reveladas) ─┐  │
 │  └──────────────────────────────────────────┘  │
-│ [La brujita dice]  (etiqueta)                  │
+│ [Oráculo Sereno dice]  (etiqueta)                  │
 │ ───────────────────────────────────────────   │
 │ │ texto de la lectura (typewriter) │ panel voz │
 │ └──────────────────────────────────────────┘  │

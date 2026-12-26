@@ -11,10 +11,10 @@ Son plantillas de referencia y no contienen API keys reales. El workspace tiene 
 
 ## Antes de configurar
 
-1. Confirmar que la instancia OpenCode gestionada por Orca admite `opencode.json` y providers con `@ai-sdk/openai-compatible`.
+1. Confirmar que la instancia OpenCode gestionada por Orca admite `opencode.json` y providers con `@opencode/ai/providers/openai-compatible`.
 2. Crear las cuentas y claves en las consolas oficiales. One AI API Key requiere Verified Go con saldo para API; la página consultada indica $5/month. Inferway y Malibu condicionan el free tier a la cuenta y al modelo.
 3. Reemplazar el campo `model` de cada plantilla OpenCode por el selector exacto `proveedor/modelo`. Los modelos incluidos bajo `models` son ejemplos de las guías públicas; hay que verificar catálogo, límites y coste antes de ejecutar.
-4. Configurar las variables de entorno en el entorno seguro de Orca/OpenCode:
+4. Guardar las credenciales de forma segura. La vía recomendada es ejecutar `/connect` dentro de OpenCode, seleccionar `one-ai-api-key`, `inferway` o `malibu` e introducir la clave directamente en el prompt de OpenCode, sin compartirla en el chat; luego usar `/models`. Si tu versión no permite `/connect` para ese provider, configura estas variables de entorno:
 
 | Variable | Uso |
 |---|---|
@@ -37,5 +37,6 @@ Son plantillas de referencia y no contienen API keys reales. El workspace tiene 
 - Inferway OpenCode: https://inferway.ai/docs/tools/opencode
 - Inferway API/MCP: https://inferway.ai/docs
 - Malibu OpenCode: https://malibu.tech/docs/integrations/opencode
+- OpenCode providers y `/connect`: https://opencode.ai/docs/providers/
 
 Los tres JSON OpenCode se validan contra el esquema público de OpenCode; el JSON MCP se valida como sintaxis JSON. La validación estructural no equivale a una integración autenticada probada.

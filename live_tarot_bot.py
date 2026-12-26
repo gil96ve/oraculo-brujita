@@ -14,6 +14,7 @@ Modos de uso:
 
 import argparse
 import asyncio
+import hashlib
 import itertools
 import json
 import os
@@ -21,9 +22,14 @@ import re
 from pathlib import Path
 import secrets
 import shutil
+import subprocess
 import sys
+import threading
 import time
+import random
 import requests
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer, SimpleHTTPRequestHandler
+from urllib.parse import urlparse, parse_qs
 try:
     import edge_tts
 except Exception:
@@ -69,7 +75,9 @@ LiveEndEvent = _evento_opcional("LiveEndEvent")
 
 from contenido_clips import registrar_clip, registrar_gracias
 
-load_dotenv()
+# Al importarlo para tests/simulador no se leen archivos de configuración.
+if __name__ == "__main__":
+    load_dotenv()
 
 
 def _cargar_contrato() -> dict:
@@ -103,7 +111,7 @@ for _flujo in (sys.stdout, sys.stderr):
 # ================= CONFIGURACION =================
 TIKTOK_USERNAME = os.getenv("TIKTOK_USERNAME", "@tu_usuario_tiktok")
 OLLAMA_URL = os.getenv("OLLAMA_URL", "http://localhost:11434/api/generate")
-MODELO_OLLAMA = os.getenv("MODELO_OLLAMA", "llama3.2:3b")
+MODELO_OLLAMA = os.getenv("MODELO_OLLAMA", "llama3.2:1b")
 OPENROUTER_URL = os.getenv("OPENROUTER_URL", "https://openrouter.ai/api/v1/chat/completions")
 OPENROUTER_API_KEY = os.getenv("OPENROUTER_API_KEY", "")
 OPENROUTER_MODEL = os.getenv("OPENROUTER_MODEL", "")
@@ -111,7 +119,7 @@ VOZ_AVATAR = os.getenv("VOZ_AVATAR", "es-ES-ElviraNeural")
 COMANDO_TIRADA = os.getenv("COMANDO_TIRADA", "!tarot").lower()
 COOLDOWN_SEGUNDOS = int(os.getenv("COOLDOWN_SEGUNDOS", "45"))
 MAX_COLA = int(os.getenv("MAX_COLA", "15"))
-MAX_ESPERA_IA = float(os.getenv("MAX_ESPERA_IA", "20"))
+MAX_ESPERA_IA = float(os.getenv("MAX_ESPERA_IA", "45"))
 MAX_PALABRAS_IA = int(os.getenv("MAX_PALABRAS_IA", "55"))
 MODO_LECTURA = os.getenv("MODO_LECTURA", "auto").lower()  # auto | ia | rapida
 PRE_CALENTAR = os.getenv("PRE_CALENTAR", "1").lower() not in ("0", "false", "no", "off")
@@ -130,6 +138,10 @@ CTA_FINAL = os.getenv(
 # Emparejamiento regalo<->pregunta (mismo usuario) y ritmo del live
 MATCH_TTL_SEG = int(os.getenv("MATCH_TTL_SEG", "600"))          # cuánto esperamos para emparejar
 MIN_DIAMANTES_VIP = int(os.getenv("MIN_DIAMANTES_VIP", "1"))    # regalo mínimo para prioridad VIP
+COMANDO_REGALOS = os.getenv("COMANDO_REGALOS", "!gifts").lower()  # consulta visual de estadísticas
+COMANDO_DESAFIO = os.getenv("COMANDO_DESAFIO", "!desafio").lower()
+DESAFIO_PALABRAS = [p.strip() for p in os.getenv("DESAFIO_PALABRAS", "corazon,estrella,luna,sol,rosa").split(",") if p.strip()]
+DESAFIO_DURACION_SEG = float(os.getenv("DESAFIO_DURACION_SEG", "30"))
 PAUSA_ENTRE_LECTURAS_SEG = float(os.getenv("PAUSA_ENTRE_LECTURAS_SEG", "3.5"))
 OVERLAY_HANDLE = os.getenv("OVERLAY_HANDLE", TIKTOK_USERNAME).strip()  # @handle mostrado en overlay
 # Metas de energía colectiva (R1): likes/compartidos/seguidores desbloquean evento especial
@@ -137,12 +149,119 @@ META_LIKES = int(os.getenv("META_LIKES", "200"))
 META_COMPARTIDOS = int(os.getenv("META_COMPARTIDOS", "10"))
 META_SEGUIDORES = int(os.getenv("META_SEGUIDORES", "10"))
 META_TEXTO = os.getenv("META_TEXTO", "¡Meta desbloqueada! La próxima lectura es especial para quien escriba su pregunta.")
+# Puntos de lealtad (P2)
+PUNTOS_HABILITADOS = os.getenv("PUNTOS_HABILITADOS", "1").lower() not in ("0", "false", "no", "off")
+PUNTOS_POR_COMENTARIO = int(os.getenv("PUNTOS_POR_COMENTARIO", "1"))
+PUNTOS_POR_LIKE = int(os.getenv("PUNTOS_POR_LIKE", "1"))
+PUNTOS_POR_REGALO_POR_DIAMANTE = int(os.getenv("PUNTOS_POR_REGALO_POR_DIAMANTE", "1"))
+PUNTOS_POR_FOLLOW = int(os.getenv("PUNTOS_POR_FOLLOW", "5"))
+PUNTOS_POR_SHARE = int(os.getenv("PUNTOS_POR_SHARE", "3"))
+PUNTOS_PATH = os.getenv("PUNTOS_PATH", "puntos_tiktok.json")
+COMANDO_PUNTOS = os.getenv("COMANDO_PUNTOS", "!puntos").lower()
+# Respuestas cortas sin cartas para no-donantes (P2)
+RESPUESTA_CORTA_HABILITADA = os.getenv("RESPUESTA_CORTA_HABILITADA", "0").lower() not in ("0", "false", "no", "off")
+RESPUESTA_CORTA_COOLDOWN_SEG = float(os.getenv("RESPUESTA_CORTA_COOLDOWN_SEG", "86400"))
+RESPUESTA_CORTA_MAX_PALABRAS = int(os.getenv("RESPUESTA_CORTA_MAX_PALABRAS", "40"))
+# Catalogo de regalos (P2)
+REGALOS_CATALOGO_HABILITADO = os.getenv("REGALOS_CATALOGO_HABILITADO", "1").lower() not in ("0", "false", "no", "off")
+REGALOS_CATALOGO_PATH = os.getenv("REGALOS_CATALOGO_PATH", "regalos_catalogo.json")
+# Panel de control web (P2)
+PANEL_WEB_HABILITADO = os.getenv("PANEL_WEB_HABILITADO", "1").lower() not in ("0", "false", "no", "off")
+PANEL_WEB_PUERTO = int(os.getenv("PANEL_WEB_PUERTO", "8765"))
+# Servidor HTTP del overlay (para TikTok LIVE Studio sin OBS): sirve overlay_live.html,
+# overlay_minimal.html y overlay_state.json desde la carpeta del proyecto.
+OVERLAY_SERVIDOR_HABILITADO = os.getenv("OVERLAY_SERVIDOR_HABILITADO", "1").lower() not in ("0", "false", "no", "off")
+OVERLAY_SERVIDOR_HOST = os.getenv("OVERLAY_SERVIDOR_HOST", "127.0.0.1")
+OVERLAY_SERVIDOR_PUERTO = int(os.getenv("OVERLAY_SERVIDOR_PUERTO", "8000"))
+OVERLAY_SERVIDOR_DIRECTORIO = os.getenv("OVERLAY_SERVIDOR_DIRECTORIO", "").strip()
+# Inactividad (P1)
+INACTIVIDAD_HABILITADA = os.getenv("INACTIVIDAD_HABILITADA", "1").lower() not in ("0", "false", "no", "off")
+INACTIVIDAD_SEG = float(os.getenv("INACTIVIDAD_SEG", "60"))
+INACTIVIDAD_FRASE = os.getenv("INACTIVIDAD_FRASE", "El oráculo sigue aquí. Si tienes una pregunta, escríbela en el chat.")
+INACTIVIDAD_VOZ = os.getenv("INACTIVIDAD_VOZ", "1").lower() not in ("0", "false", "no", "off")
+# Analitica de sesion (P1)
+SESION_ANALITICA_HABILITADA = os.getenv("SESION_ANALITICA_HABILITADA", "1").lower() not in ("0", "false", "no", "off")
+SESION_ANALITICA_PATH = os.getenv("SESION_ANALITICA_PATH", "sesion_tiktok.json")
+# Ráfaga de likes (P0)
+LIKE_BURST_WINDOW_SEG = float(os.getenv("LIKE_BURST_WINDOW_SEG", "5"))
+LIKE_BURST_THRESHOLD = int(os.getenv("LIKE_BURST_THRESHOLD", "20"))
+LIKE_BURST_COOLDOWN_SEG = float(os.getenv("LIKE_BURST_COOLDOWN_SEG", "30"))
+LIKE_BURST_AVISO = os.getenv("LIKE_BURST_AVISO", "✦ ¡Ráfaga de likes! Gracias por la energía.")
+# Saludo a nuevos espectadores (P0)
+JOIN_GREETING_ENABLED = os.getenv("JOIN_GREETING_ENABLED", "1").lower() not in ("0", "false", "no", "off")
+JOIN_GREETING_COOLDOWN_SEG = float(os.getenv("JOIN_GREETING_COOLDOWN_SEG", "30"))
+JOIN_GREETING_GLOBAL_COOLDOWN_SEG = float(os.getenv("JOIN_GREETING_GLOBAL_COOLDOWN_SEG", "8"))
+JOIN_GREETING_VOICE = os.getenv("JOIN_GREETING_VOICE", "1").lower() not in ("0", "false", "no", "off")
+CHARLA_HABILITADA = os.getenv("CHARLA_HABILITADA", "1").lower() not in ("0", "false", "no", "off")
+CHARLA_VOICE = os.getenv("CHARLA_VOICE", "1").lower() not in ("0", "false", "no", "off")
+CHARLA_COOLDOWN_SEG = float(os.getenv("CHARLA_COOLDOWN_SEG", "20"))
+CHARLA_GLOBAL_COOLDOWN_SEG = float(os.getenv("CHARLA_GLOBAL_COOLDOWN_SEG", "5"))
+_charla_ultimo_usuario = {}
+_charla_ultimo_global = 0.0
+_visitantes = {}
+def recordar_visitante(clave, usuario, pregunta=None):
+    ahora = time.time()
+    v = _visitantes.get(clave, {"usuario": usuario, "visitas": 0, "ultima_pregunta": None, "ultima_visita": None})
+    v["usuario"] = usuario
+    v["visitas"] = v.get("visitas", 0) + 1
+    if pregunta:
+        v["ultima_pregunta"] = pregunta
+    v["ultima_visita"] = ahora
+    _visitantes[clave] = v
+    return v
+
+def es_visitante_recurrente(clave):
+    v = _visitantes.get(clave)
+    if not v or v.get("visitas", 0) < 2:
+        return False
+    return True
+
+def saludo_recurrente(usuario, clave):
+    v = _visitantes.get(clave)
+    if not v or v.get("visitas", 0) < 2:
+        return None
+    pregunta = v.get("ultima_pregunta")
+    if pregunta:
+        return "Hola de nuevo " + usuario + ". La ultima vez preguntaste: " + pregunta + ". Como te ha ido?"
+    return "Hola de nuevo " + usuario + ". Que bueno verte otra vez. Como te ha ido?"
+_FRASES_CHARLA = [
+    "A {usuario}, las cartas te esperan. Escribe tu nombre mas tu pregunta.",
+    "Hola {usuario}. Si quieres una lectura, escribe tu nombre y tu pregunta en el chat.",
+    "{usuario}, el oraculo escucha. Que quieres saber?",
+    "Bienvenido {usuario}. Usa !tarot o escribe tu pregunta natural.",
+    "{usuario}, el mazo esta listo. Te animas con una consulta?",
+    "Hola {usuario}. El oraculo sigue aqui, preguntale lo que quieras.",
+    "{usuario}, el universo tiene respuestas para ti. Que te inquieta?",
+    "Que tal {usuario}. Las cartas quieren hablar contigo. Escribe tu pregunta.",
+    "{usuario}, cada carta es un espejo. Que quieres ver reflejado?",
+    "Hola {usuario}. El oraculo te invita a preguntar sin miedo.",
+    "{usuario}, la energia del chat se siente. Que te trae por aqui?",
+    "Bienvenido {usuario}. Si tienes una duda, las cartas la iluminan.",
+    "{usuario}, el tarot es un dialogo. Que quieres conversar con el mazo?",
+    "Hola {usuario}. El oraculo no juzga, solo muestra. Que quieres saber?",
+    "{usuario}, cada pregunta abre una puerta. Cual quieres abrir hoy?",
+    "Que bueno verte {usuario}. Las cartas te esperan con una respuesta.",
+    "{usuario}, el mazo tiene algo que decirte. Escribe tu pregunta.",
+    "Hola {usuario}. Si el silencio pesa, las cartas lo aligeran.",
+]
+_frases_recientes: list[str] = []
+_FRASES_RECENTES_MAX = 5
 # Reconexión (R2)
 REINTENTOS_CONEXION = int(os.getenv("REINTENTOS_CONEXION", "5"))
 BACKOFF_CONEXION_SEG = [int(x) for x in os.getenv("BACKOFF_CONEXION_SEG", "10,30,60,120,300").split(",") if x.strip()]
 ARCHIVO_AUDIO = "temp_voz_live.mp3"
 ARCHIVO_RELLENO = "temp_voz_relleno.mp3"
 ARCHIVO_OVERLAY = "overlay_live.txt"
+_CHAT_MAX = 8
+_chat_mensajes: list[dict] = []
+
+def _publicar_chat(usuario: str, texto: str) -> None:
+    """Añade un mensaje al chat del overlay y publica el estado."""
+    global _chat_mensajes
+    _chat_mensajes.append({"usuario": usuario, "texto": texto[:120], "ts": int(time.time())})
+    _chat_mensajes = _chat_mensajes[-_CHAT_MAX:]
+    _actualizar_estado_parcial({"chat": _chat_mensajes})
+
 ARCHIVO_ESTADO = "overlay_state.json"
 FRASE_RELLENO = os.getenv(
     "FRASE_RELLENO",
@@ -163,6 +282,24 @@ ROLES_CARTA_3 = [
     for posicion in CONTRACT["spreads"]["live_3"]["positions"]
 ]
 
+# Posiciones y roles para lectura extendida (6 cartas)
+POSICIONES_6 = [
+    "1. Situación actual",
+    "2. Desafío",
+    "3. Pasado",
+    "4. Futuro",
+    "5. Consejo",
+    "6. Resultado",
+]
+ROLES_CARTA_6 = [
+    "situación actual (qué está pasando ahora)",
+    "desafío (qué se opone o dificulta)",
+    "pasado (qué dejaste atrás)",
+    "futuro (qué se abre)",
+    "consejo (qué hacer)",
+    "resultado (cómo se resuelve)",
+]
+
 # --- NUEVO: Configuración de flujo carta por carta (investigación UX) ---
 PAUSA_VISUAL_CARTA_SEG = float(os.getenv("PAUSA_VISUAL_CARTA_SEG", "3.0"))  # pausa antes de hablar cada carta
 CTA_SOLO_VISUAL = os.getenv("CTA_SOLO_VISUAL", "1").lower() not in ("0", "false", "no", "off")
@@ -176,7 +313,7 @@ _PALABRAS_PREGUNTA = (
     "ex", "pareja", "novio", "novia", "esposo", "esposa", "crush", "alguien",
     "amor", "relacion", "fidel", "infiel", "separ", "juntos",
     "trabajo", "empleo", "dinero", "econom", "suerte", "salud",
-    "futuro", "destino", "vendr", "pasara", "ira", "saldra", "conseguire",
+    "futuro", "destino", "vendr", "pasara", "saldra", "conseguire",
     "encontrar", "cuando", "como me", "que me", "qué me", "debo", "deberia",
     "tengo", "habra", "hay", "sera", "será", "oportunidad",
     "lectura", "tarot", "carta", "oraculo", "energ", "me ira", "me va",
@@ -214,6 +351,8 @@ def construir_mazo():
 
 MAZO_COMPLETO = construir_mazo()
 _cola_consultas = None
+_lista_lecturas: list[dict] = []  # lista de usuarios que solicitan lectura con su pregunta
+LISTA_LECTURAS_MAX = int(os.getenv("LISTA_LECTURAS_MAX", "50"))
 _contador_orden = itertools.count()
 _procesando = False
 _ultimo_uso_usuario = {}
@@ -223,6 +362,13 @@ _fallos_ia = 0
 _preguntas_pendientes: dict[str, dict] = {}
 _regalos_pendientes: dict[str, dict] = {}
 _regalos_vistos: dict[str, float] = {}  # dedupe de eventos de regalo
+_regalos_resumen: dict = {
+    "total": 0,
+    "diamantes": 0,
+    "usuarios": {},
+    "por_usuario": {},
+    "ultimo": None,
+}
 # Metas de comunidad y conexión (Ola 2)
 _metas: dict[str, dict] = {
     "likes": {"actual": 0, "meta": META_LIKES, "nivel": 1},
@@ -233,6 +379,33 @@ _estado_conexion = "offline"  # offline | conectando | online | reconectando
 _ultima_escritura_metas = 0.0
 _aviso_actual = ""
 _aviso_ts = 0
+# Saludo a nuevos espectadores
+_join_greetings: dict[str, float] = {}
+_join_greeting_ultimo_global = 0.0
+_like_burst_eventos: list[tuple[float, int]] = []
+_like_burst_ultimo = 0.0
+_desafio_actual: dict | None = None
+_puntos_usuarios: dict[str, dict] = {}
+_respuestas_cortas: dict[str, float] = {}
+_catalogo_regalos: dict[str, dict] = {}
+_tts_habilitado = True
+_ia_habilitada = True
+_panel_lock = threading.Lock()
+_voz_lock = threading.Lock()
+_ultimo_evento_ts: float = 0.0
+_inactividad_disparada_ts: float = 0.0
+_sesion_inicio: float = 0.0
+_sesion_stats: dict = {
+    "likes": 0,
+    "regalos": 0,
+    "diamantes": 0,
+    "follows": 0,
+    "shares": 0,
+    "comentarios": 0,
+    "lecturas": 0,
+    "usuarios_unicos": 0,
+}
+_usuarios_sesion: set = set()
 
 
 def get_cola() -> asyncio.PriorityQueue:
@@ -267,6 +440,51 @@ def _clave_usuario(user) -> str:
     return obtener_nombre_usuario(user).strip().lower()
 
 
+def _regalos_publicados() -> dict:
+    """Copia serializable del resumen para no compartir mutable con el overlay."""
+    ultimo = _regalos_resumen.get("ultimo")
+    por_usuario = _regalos_resumen.get("por_usuario", {})
+    top = sorted(
+        (dict(v) for v in por_usuario.values()),
+        key=lambda x: (x.get("diamantes", 0), x.get("regalos", 0)),
+        reverse=True,
+    )[:5]
+    return {
+        "total": int(_regalos_resumen.get("total", 0)),
+        "diamantes": int(_regalos_resumen.get("diamantes", 0)),
+        "usuarios": dict(_regalos_resumen.get("usuarios", {})),
+        "por_usuario": {k: dict(v) for k, v in por_usuario.items()},
+        "catalogo": list(_catalogo_regalos.values())[:20],
+        "top": top,
+        "ultimo": dict(ultimo) if isinstance(ultimo, dict) else None,
+    }
+
+
+def registrar_regalo(usuario: str, regalo: str, diamantes: int, clave: str) -> None:
+    """Cuenta todos los regalos deduplicados, también los que no son VIP."""
+    _regalos_resumen["total"] = int(_regalos_resumen.get("total", 0)) + 1
+    _regalos_resumen["diamantes"] = int(_regalos_resumen.get("diamantes", 0)) + max(0, int(diamantes))
+    usuarios = _regalos_resumen.setdefault("usuarios", {})
+    usuarios[clave] = usuario
+    por_usuario = _regalos_resumen.setdefault("por_usuario", {})
+    fila = por_usuario.setdefault(clave, {"usuario": usuario, "regalos": 0, "diamantes": 0})
+    fila["usuario"] = usuario
+    fila["regalos"] = int(fila.get("regalos", 0)) + 1
+    fila["diamantes"] = int(fila.get("diamantes", 0)) + max(0, int(diamantes))
+    _regalos_resumen["ultimo"] = {
+        "usuario": usuario,
+        "regalo": regalo,
+        "diamantes": max(0, int(diamantes)),
+        "ts": int(time.time()),
+    }
+
+
+def resumen_regalos_texto() -> str:
+    resumen = _regalos_publicados()
+    unicos = len(resumen["usuarios"])
+    return f"✦ {resumen['total']} regalos · {resumen['diamantes']} ◆ · {unicos} personas"
+
+
 def _purge_expirados() -> None:
     ahora = time.monotonic()
     for store in (_preguntas_pendientes, _regalos_pendientes):
@@ -283,20 +501,27 @@ def _purge_expirados() -> None:
         _regalos_vistos.pop(k, None)
 
 
+def _gift_repeticiones(event) -> int:
+    """TikTokLive entrega el repeat_count completo en el evento final."""
+    gift = getattr(event, "gift", None)
+    for source in (event, gift):
+        for attr in ("repeat_count", "repeatCount"):
+            val = getattr(source, attr, None)
+            if isinstance(val, (int, float)) and val > 0:
+                return int(val)
+    return 1
+
+
 def _gift_diamantes(event) -> int:
+    """Solo cuenta valor declarado; desconocer no convierte un regalo en VIP."""
     gift = getattr(event, "gift", None)
     if not gift:
         return 0
     for attr in ("diamond_count", "diamondCount", "diamonds"):
         val = getattr(gift, attr, None)
         if isinstance(val, (int, float)) and val > 0:
-            return int(val)
-    # fallback: repeat_count/coines
-    for attr in ("repeat_count", "repeatCount"):
-        val = getattr(gift, attr, None)
-        if isinstance(val, (int, float)) and val > 0:
-            return int(val)
-    return 1  # regalo sin dato de diamantes: lo tratamos como válido
+            return int(val) * _gift_repeticiones(event)
+    return 0
 
 
 def _gift_id(event) -> str | None:
@@ -310,6 +535,59 @@ def _gift_id(event) -> str | None:
     return None
 
 
+def _gift_event_key(event) -> str:
+    """Dedupe por evento; el ID del tipo de regalo no identifica una entrega."""
+    usuario = _clave_usuario(getattr(event, "user", None))
+    for attr in ("event_id", "eventId", "message_id", "messageId", "log_id", "order_id"):
+        val = getattr(event, attr, None)
+        if val:
+            return f"{usuario}:{val}"
+    common = getattr(event, "common", None)
+    if common is not None:
+        for attr in ("msg_id", "log_id"):
+            val = getattr(common, attr, None)
+            if val:
+                return f"{usuario}:{val}"
+    gift = getattr(event, "gift", None)
+    tipo = _gift_id(event) or getattr(gift, "gift_name", "regalo")
+    timestamp = (
+        getattr(event, "timestamp", None)
+        or getattr(common, "create_time", None)
+        or int(time.time())
+    )
+    return f"{usuario}:{tipo}:{timestamp}:{_gift_repeticiones(event)}"
+
+
+def _publicar_estado_json(datos: dict, etiqueta: str) -> None:
+    """Publica el estado con reemplazo atómico y respaldo si Windows bloquea el rename.
+
+    En Windows, un lector concurrente (OBS/servidor HTTP) puede mantener abierto
+    overlay_state.json y provocar WinError 5 en os.replace; se reintenta con
+    backoff breve y, si persiste, se escribe directamente para no perder el evento.
+    """
+    contenido = json.dumps(datos, ensure_ascii=False, indent=2)
+    temporal = f"{ARCHIVO_ESTADO}.{os.getpid()}.tmp"
+    try:
+        with open(temporal, "w", encoding="utf-8") as f:
+            f.write(contenido)
+        for intento in range(5):
+            try:
+                os.replace(temporal, ARCHIVO_ESTADO)
+                return
+            except PermissionError:
+                time.sleep(0.05 * (2 ** intento))
+        with open(ARCHIVO_ESTADO, "w", encoding="utf-8") as f:
+            f.write(contenido)
+    except OSError as exc:
+        print(f"[OVERLAY] No se pudo {etiqueta}: {exc}")
+    finally:
+        try:
+            if os.path.exists(temporal):
+                os.remove(temporal)
+        except OSError:
+            pass
+
+
 def _actualizar_estado_parcial(cambios: dict) -> None:
     """Actualiza campos del estado del overlay sin borrar la lectura en curso."""
     try:
@@ -321,13 +599,7 @@ def _actualizar_estado_parcial(cambios: dict) -> None:
         datos = {}
     datos.update(cambios)
     datos["actualizado"] = int(time.time())
-    try:
-        temporal = ARCHIVO_ESTADO + ".tmp"
-        with open(temporal, "w", encoding="utf-8") as f:
-            json.dump(datos, f, ensure_ascii=False, indent=2)
-        os.replace(temporal, ARCHIVO_ESTADO)
-    except OSError as exc:
-        print(f"[OVERLAY] No se pudo actualizar el estado: {exc}")
+    _publicar_estado_json(datos, "actualizar el estado")
 
 
 def _aviso_vigente() -> tuple[str, int]:
@@ -361,6 +633,7 @@ def escribir_estado_conexion(estado: str, aviso: str | None = None) -> None:
     cambios = {
         "conexion": estado,
         "metas": {k: dict(v) for k, v in _metas.items()},
+        "regalos": _regalos_publicados(),
         "handle": OVERLAY_HANDLE,
         "cta": CTA_FINAL,
         "aviso": aviso_actual,
@@ -388,6 +661,58 @@ def sumar_meta(tipo: str, cantidad: int = 1) -> bool:
         return False
     fila["actual"] = 0
     fila["nivel"] += 1
+    return True
+
+
+def registrar_like_rafaga(cantidad: int) -> bool:
+    """Detecta ráfaga de likes en ventana corta. Devuelve True si se dispara el aviso."""
+    global _like_burst_ultimo
+    if cantidad <= 0:
+        return False
+    ahora = time.monotonic()
+    _like_burst_eventos.append((ahora, int(cantidad)))
+    # purgar eventos fuera de ventana
+    while _like_burst_eventos and ahora - _like_burst_eventos[0][0] > LIKE_BURST_WINDOW_SEG:
+        _like_burst_eventos.pop(0)
+    total = sum(c for ts, c in _like_burst_eventos if ahora - ts <= LIKE_BURST_WINDOW_SEG)
+    if total < LIKE_BURST_THRESHOLD:
+        return False
+    if ahora - _like_burst_ultimo < LIKE_BURST_COOLDOWN_SEG:
+        return False
+    _like_burst_ultimo = ahora
+    escribir_aviso(LIKE_BURST_AVISO)
+    return True
+
+
+def iniciar_desafio() -> dict | None:
+    """Inicia un desafío relámpago: el primero que escriba la palabra gana un shout-out."""
+    global _desafio_actual
+    if not DESAFIO_PALABRAS:
+        return None
+    palabra = secrets.choice(DESAFIO_PALABRAS)
+    _desafio_actual = {
+        "palabra": palabra,
+        "inicio": time.monotonic(),
+        "fin": time.monotonic() + DESAFIO_DURACION_SEG,
+        "ganador": None,
+    }
+    escribir_aviso(f"⚡ Desafío: escribe '{palabra}' y gana un saludo")
+    return _desafio_actual
+
+
+def resolver_desafio(texto: str, usuario: str) -> bool:
+    """Devuelve True si el texto gana el desafío activo."""
+    global _desafio_actual
+    if not _desafio_actual or _desafio_actual.get("ganador"):
+        return False
+    ahora = time.monotonic()
+    if ahora > _desafio_actual.get("fin", 0):
+        _desafio_actual = None
+        return False
+    if normalizar(_desafio_actual["palabra"]) not in normalizar(texto):
+        return False
+    _desafio_actual["ganador"] = usuario
+    escribir_aviso(f"⚡ ¡{usuario} ganó el desafío!")
     return True
 
 
@@ -481,6 +806,43 @@ def sacar_3_cartas_match(persona_a: str, persona_b: str) -> list:
     return tirada
 
 
+def sacar_6_cartas() -> list:
+    elegidas = secrets.SystemRandom().sample(MAZO_COMPLETO, 6)
+    tirada = []
+    for posicion, carta in zip(POSICIONES_6, elegidas):
+        invertida = secrets.randbelow(2) == 1
+        tirada.append({
+            "posicion": posicion,
+            "nombre": carta["nombre"],
+            "invertida": invertida,
+            "significado": carta["inv"] if invertida else carta["der"],
+        })
+    return tirada
+
+
+def sacar_6_cartas_match(persona_a: str, persona_b: str) -> list:
+    """Tirada especial de dos personas con 6 cartas."""
+    elegidas = secrets.SystemRandom().sample(MAZO_COMPLETO, 6)
+    posiciones = [
+        f"1. {persona_a}",
+        "2. El vínculo entre ellos",
+        f"3. {persona_b} y el desenlace",
+        "4. Lo que se oculta",
+        "5. Lo que se espera",
+        "6. Resultado final",
+    ]
+    tirada = []
+    for posicion, carta in zip(posiciones, elegidas):
+        invertida = secrets.randbelow(2) == 1
+        tirada.append({
+            "posicion": posicion,
+            "nombre": carta["nombre"],
+            "invertida": invertida,
+            "significado": carta["inv"] if invertida else carta["der"],
+        })
+    return tirada
+
+
 def formatear_tirada(tirada: list) -> str:
     return "\n".join(
         f"{c['posicion']}: {c['nombre']} ({'INVERTIDA' if c['invertida'] else 'AL DERECHO'}) -> {c['significado']}"
@@ -512,18 +874,16 @@ def escribir_estado(etapa: str, usuario: str, pregunta: str, tirada: list,
         "whatsapp": WHATSAPP_CONSULTA,
         "conexion": _estado_conexion,
         "metas": {k: dict(v) for k, v in _metas.items()},
+        "regalos": _regalos_publicados(),
         "match": list(match) if match else None,
         "aviso": aviso,
         "aviso_ts": aviso_ts,
         "carta_actual": carta_actual,
+        "chat": _chat_mensajes,
+        "puntos": _puntos_usuarios,
+        "visitantes": len(_visitantes),
     }
-    temporal = ARCHIVO_ESTADO + ".tmp"
-    try:
-        with open(temporal, "w", encoding="utf-8") as f:
-            json.dump(estado, f, ensure_ascii=False, indent=2)
-        os.replace(temporal, ARCHIVO_ESTADO)  # reemplazo atómico: el overlay nunca lee un archivo a medias
-    except OSError as exc:
-        print(f"[OVERLAY] No se pudo escribir {ARCHIVO_ESTADO}: {exc}")
+    _publicar_estado_json(estado, f"escribir {ARCHIVO_ESTADO}")
     return estado["ronda"]
 
 
@@ -622,7 +982,7 @@ def es_pregunta_lectura(texto: str) -> bool:
     if "?" in t:
         return len(t.split()) >= 3
     # sin signo de pregunta, aceptar si trae intención típica de tarot/amor/futuro
-    return any(p in bajo for p in _PALABRAS_PREGUNTA)
+    return any(p in bajo for p in _PALABRAS_PREGUNTA) or bool(re.search(r"\bira\b", bajo))
 
 
 def extraer_pregunta_comentario(texto: str) -> tuple[str | None, str]:
@@ -786,7 +1146,7 @@ def registrar_memoria_usuario(clave: str, pregunta: str, tirada: list, lectura: 
 
 def _detectar_tema(pregunta: str) -> str:
     p = normalizar(pregunta)
-    if any(k in p for k in ("ex", "regres", "volver", "volvera", "habl", "mensaje", "escrib", "llam", "busca", "siente", "piensa", "extrana", "olv")):
+    if re.search(r"\bex\b", p) or any(k in p for k in ("regres", "volver", "volvera", "habl", "mensaje", "escrib", "llam", "busca", "siente", "piensa", "extrana", "olv")):
         return "amor"
     if any(k in p for k in ("amor", "pareja", "novio", "novia", "esposo", "esposa", "crush", "relacion", "fiel", "infiel", "separ", "juntos")):
         return "amor"
@@ -905,59 +1265,66 @@ def solo_interpretacion(interpretacion: str) -> str:
 
 def consultar_modelo(prompt, *, min_words=1, num_predict=110, num_ctx=768,
                      temperature=0.6, timeout=None):
-    """Consulta Ollama y usa OpenRouter como respaldo sin exponer credenciales."""
+    """Consulta OpenRouter primero y usa Ollama como respaldo."""
+    if not _ia_habilitada:
+        return None
     espera = MAX_ESPERA_IA if timeout is None else timeout
     textos = []
 
-    try:
-        res = requests.post(
-            OLLAMA_URL,
-            json={
-                "model": MODELO_OLLAMA,
-                "prompt": prompt,
-                "stream": False,
-                "keep_alive": "30m",
-                "options": {
-                    "temperature": temperature,
-                    "num_predict": num_predict,
-                    "num_ctx": num_ctx,
-                    "top_k": 40,
-                    "top_p": 0.9,
-                },
-            },
-            timeout=espera,
-        )
-        res.raise_for_status()
-        texto = res.json().get("response", "") or ""
-        if not isinstance(texto, str):
-            texto = ""
-        texto = limpiar_texto_ia(texto)
-        if texto:
-            textos.append(texto)
-            if len(texto.split()) >= min_words:
-                return texto
-    except Exception:
-        print("[AVISO IA]: Ollama no disponible")
-
     if OPENROUTER_API_KEY and OPENROUTER_MODEL:
+        for _intento in range(2):
+            try:
+                res = requests.post(
+                    OPENROUTER_URL,
+                    headers={"Authorization": f"Bearer {OPENROUTER_API_KEY}"},
+                    json={
+                        "model": OPENROUTER_MODEL,
+                        "messages": [{"role": "user", "content": prompt}],
+                        "max_tokens": num_predict,
+                        "temperature": temperature,
+                    },
+                    timeout=espera,
+                )
+                res.raise_for_status()
+                choices = res.json().get("choices") or []
+                texto = ""
+                if choices:
+                    mensaje = choices[0].get("message") or {}
+                    texto = mensaje.get("content", "") or ""
+                if not isinstance(texto, str):
+                    texto = ""
+                texto = limpiar_texto_ia(texto)
+                if texto:
+                    textos.append(texto)
+                    if len(texto.split()) >= min_words:
+                        return texto
+                break
+            except Exception:
+                print(f"[AVISO IA remota]: OpenRouter no disponible (intento {_intento+1}/2)")
+                if _intento == 0:
+                    time.sleep(2)
+
+    for _intento in range(2):
         try:
             res = requests.post(
-                OPENROUTER_URL,
-                headers={"Authorization": f"Bearer {OPENROUTER_API_KEY}"},
+                OLLAMA_URL,
                 json={
-                    "model": OPENROUTER_MODEL,
-                    "messages": [{"role": "user", "content": prompt}],
-                    "max_tokens": num_predict,
-                    "temperature": temperature,
+                    "model": MODELO_OLLAMA,
+                    "prompt": prompt,
+                    "stream": False,
+                    "keep_alive": "24h",
+                    "options": {
+                        "temperature": temperature,
+                        "num_predict": num_predict,
+                        "num_ctx": num_ctx,
+                        "top_k": 40,
+                        "top_p": 0.9,
+                    },
                 },
                 timeout=espera,
             )
             res.raise_for_status()
-            choices = res.json().get("choices") or []
-            texto = ""
-            if choices:
-                mensaje = choices[0].get("message") or {}
-                texto = mensaje.get("content", "") or ""
+            texto = res.json().get("response", "") or ""
             if not isinstance(texto, str):
                 texto = ""
             texto = limpiar_texto_ia(texto)
@@ -965,8 +1332,11 @@ def consultar_modelo(prompt, *, min_words=1, num_predict=110, num_ctx=768,
                 textos.append(texto)
                 if len(texto.split()) >= min_words:
                     return texto
+            break
         except Exception:
-            print("[AVISO IA remota]: OpenRouter no disponible")
+            print(f"[AVISO IA]: Ollama no disponible (intento {_intento+1}/2)")
+            if _intento == 0:
+                time.sleep(2)
 
     if textos:
         return max(textos, key=lambda texto: len(texto.split()))
@@ -1036,7 +1406,12 @@ def generar_respuesta_brujita(usuario: str, pregunta: str, tirada: list,
 
 # --- NUEVO: Funciones para flujo carta por carta (voz en vivo) ---
 
-def generar_interpretacion_carta(carta: dict, pregunta: str, usuario: str, indice: int, total: int) -> str:
+def generar_interpretacion_carta(carta: dict, pregunta: str, usuario: str, indice: int, total: int,
+                                 contexto_memoria: str = "",
+                                 match: tuple[str, str] | None = None,
+                                 max_palabras: int = 0,
+                                 creativo: bool = False,
+                                 roles: list | None = None) -> str:
     """
     Genera la interpretación de UNA sola carta conectada a la pregunta.
     Se usa en el flujo carta por carta (voz en vivo).
@@ -1046,13 +1421,33 @@ def generar_interpretacion_carta(carta: dict, pregunta: str, usuario: str, indic
     if _modo_actual == "rapida":
         return _interpretacion_carta_plantilla(carta, pregunta, usuario, indice)
 
-    rol_carta = ROLES_CARTA_3[min(indice, len(ROLES_CARTA_3) - 1)]
+    _max = max_palabras if max_palabras > 0 else MAX_PALABRAS_IA
+    _roles = roles or ROLES_CARTA_3
+    rol_carta = _roles[min(indice, len(_roles) - 1)]
     prompt = render_prompt(PROMPTS["liveCard"], {
         "pregunta": pregunta,
         "rol_carta": rol_carta,
         "nombre_carta": carta["nombre"],
         "significado": carta["significado"],
     })
+    if creativo:
+        prompt += (
+            "\n\nEl consultante envió un regalo. Expande la interpretación con más detalle "
+            "y creatividad. Conecta la carta con la pregunta de forma profunda y original."
+        )
+    if contexto_memoria:
+        prompt += "\n\n" + contexto_memoria
+    if match:
+        prompt += (
+            f"\n\nHay dos personas en la pregunta: {match[0]} y {match[1]}. "
+            "Habla de la conexión entre ambas, sin dar nombres de cartas."
+        )
+    # Usar datos del usuario (nombres, lugares, etc.) en la respuesta
+    prompt += (
+        "\n\nIMPORTANTE: Si la pregunta del consultante menciona nombres de personas, lugares, "
+        "fechas o situaciones específicas, úsalos directamente en tu respuesta para que "
+        "la interpretación sea personalizada y conecte con su realidad. No ignores esos datos."
+    )
 
     t0 = time.monotonic()
     interpretacion = ""
@@ -1060,9 +1455,9 @@ def generar_interpretacion_carta(carta: dict, pregunta: str, usuario: str, indic
         interpretacion = consultar_modelo(
             prompt,
             min_words=4,
-            num_predict=110,
+            num_predict=_max + 25,
             num_ctx=768,
-            temperature=0.65,
+            temperature=0.65 if not creativo else 0.8,
             timeout=MAX_ESPERA_IA,
         )
     except Exception as exc:
@@ -1080,7 +1475,7 @@ def generar_interpretacion_carta(carta: dict, pregunta: str, usuario: str, indic
         _fallos_ia = 0
         print(f"[IA carta {indice+1}] Respuesta en {segundos:.1f}s.")
 
-    interpretacion = recortar_palabras(interpretacion, 50)
+    interpretacion = recortar_palabras(interpretacion, _max)
     if interpretacion and interpretacion[-1] not in ".!?":
         interpretacion += "."
     return interpretacion
@@ -1108,7 +1503,10 @@ def _interpretacion_carta_plantilla(carta: dict, pregunta: str, usuario: str, in
     return secrets.choice(plantillas.get(indice, [f"{carta['nombre']}: {s}."]))
 
 
-def _generar_sintesis_final(tirada: list, pregunta: str, usuario: str, interpretaciones: list) -> str:
+def _generar_sintesis_final(tirada: list, pregunta: str, usuario: str, interpretaciones: list,
+                            contexto_memoria: str = "",
+                            match: tuple[str, str] | None = None,
+                            creativo: bool = False) -> str:
     """Genera una síntesis final breve (1-2 frases) conectando las 3 cartas."""
     if _modo_actual == "rapida":
         return "La decisión es tuya: usa esta claridad para actuar con calma."
@@ -1120,14 +1518,30 @@ def _generar_sintesis_final(tirada: list, pregunta: str, usuario: str, interpret
         "pregunta": pregunta,
         "cartas": cartas,
     })
+    if creativo:
+        prompt += (
+            "\n\nEl consultante envió un regalo. Expande la síntesis con más detalle "
+            "y creatividad, conectando las cartas de forma profunda y original."
+        )
+    if contexto_memoria:
+        prompt += "\n\n" + contexto_memoria
+    if match:
+        prompt += (
+            f"\n\nHay dos personas en la pregunta: {match[0]} y {match[1]}. "
+            "Habla de la conexión entre ambas, sin dar nombres de cartas."
+        )
+    prompt += (
+        "\n\nIMPORTANTE: Si la pregunta menciona nombres de personas, lugares, fechas o situaciones "
+        "específicas, úsalos directamente en la síntesis para que sea personalizada."
+    )
 
     try:
         sintesis = consultar_modelo(
             prompt,
             min_words=4,
-            num_predict=90,
+            num_predict=120 if creativo else 90,
             num_ctx=768,
-            temperature=0.6,
+            temperature=0.8 if creativo else 0.6,
             timeout=MAX_ESPERA_IA,
         )
         if len(sintesis.split()) < 4:
@@ -1135,7 +1549,7 @@ def _generar_sintesis_final(tirada: list, pregunta: str, usuario: str, interpret
     except Exception:
         sintesis = "La tendencia general apunta a que tú tienes la última palabra: decide con calma."
 
-    sintesis = recortar_palabras(sintesis, 35)
+    sintesis = recortar_palabras(sintesis, 60 if creativo else 35)
     if not re.search(
         r"(?i)(la decisi[oó]n es tuya|t[uú] decides|observa y decide|tienes la [uú]ltima palabra|depende de ti|est[aá] en tus manos)",
         sintesis,
@@ -1156,7 +1570,7 @@ def calentar_modelo() -> None:
                 "model": MODELO_OLLAMA,
                 "prompt": "responde ok",
                 "stream": False,
-                "keep_alive": "30m",
+                "keep_alive": "24h",
                 "options": {"num_predict": 1, "num_ctx": 512},
             },
             timeout=180,
@@ -1166,9 +1580,72 @@ def calentar_modelo() -> None:
         print(f"[AVISO PRECALENTAR]: {exc}")
 
 
+TTS_CACHE_ENABLED = os.getenv("TTS_CACHE_ENABLED", "1").lower() not in ("0", "false", "no", "off")
+TTS_CACHE_DIR = os.getenv("TTS_CACHE_DIR", "cache_tts")
+TTS_CACHE_MAX_FILES = int(os.getenv("TTS_CACHE_MAX_FILES", "200"))
+FONDO_AUDIO_HABILITADO = os.getenv("FONDO_AUDIO_HABILITADO", "1").lower() not in ("0", "false", "no", "off")
+FONDO_AUDIO_ARCHIVO = os.getenv("FONDO_AUDIO_ARCHIVO", "fondo_relajante.mp3")
+FONDO_AUDIO_VOLUMEN = int(os.getenv("FONDO_AUDIO_VOLUMEN", "77"))
+
+
+def _tts_cache_key(texto: str) -> str:
+    base = f"{VOZ_AVATAR}|+5%|-2Hz|{texto}"
+    return hashlib.md5(base.encode("utf-8")).hexdigest()
+
+
+def _voz_serializada(func):
+    async def wrapper(*args, **kwargs):
+        if not _tts_habilitado:
+            return await func(*args, **kwargs)
+        loop = asyncio.get_event_loop()
+        await loop.run_in_executor(None, _voz_lock.acquire)
+        try:
+            return await func(*args, **kwargs)
+        finally:
+            _voz_lock.release()
+    return wrapper
+
+
+@_voz_serializada
 async def hablar_avatar(texto: str, reproducir_audio: bool = True, archivo: str = ARCHIVO_AUDIO):
-    comunicador = edge_tts.Communicate(texto, VOZ_AVATAR, rate="+5%", pitch="-2Hz")
-    await comunicador.save(archivo)
+    if not _tts_habilitado:
+        return
+    import hashlib
+    texto = (texto or "").strip()
+    cache_path = None
+    if TTS_CACHE_ENABLED:
+        try:
+            os.makedirs(TTS_CACHE_DIR, exist_ok=True)
+            cache_path = os.path.join(TTS_CACHE_DIR, _tts_cache_key(texto) + ".mp3")
+        except OSError:
+            cache_path = None
+    if cache_path and os.path.isfile(cache_path):
+        try:
+            shutil.copyfile(cache_path, archivo)
+        except OSError:
+            cache_path = None
+    if not (cache_path and os.path.isfile(cache_path) and os.path.isfile(archivo)):
+        if edge_tts is None:
+            raise RuntimeError("edge-tts no está instalado")
+        comunicador = edge_tts.Communicate(texto, VOZ_AVATAR, rate="+5%", pitch="-2Hz")
+        await comunicador.save(archivo)
+        if cache_path:
+            try:
+                shutil.copyfile(archivo, cache_path)
+                # limpieza simple por cantidad
+                archivos = sorted(
+                    (os.path.join(TTS_CACHE_DIR, f) for f in os.listdir(TTS_CACHE_DIR) if f.endswith(".mp3")),
+                    key=lambda p: os.path.getmtime(p),
+                )
+                exceso = len(archivos) - TTS_CACHE_MAX_FILES
+                if exceso > 0:
+                    for viejo in archivos[:exceso]:
+                        try:
+                            os.remove(viejo)
+                        except OSError:
+                            pass
+            except OSError:
+                pass
     if not reproducir_audio:
         return
 
@@ -1179,7 +1656,15 @@ async def hablar_avatar(texto: str, reproducir_audio: bool = True, archivo: str 
             stdout=asyncio.subprocess.DEVNULL,
             stderr=asyncio.subprocess.DEVNULL,
         )
-        await proc.wait()
+        try:
+            await asyncio.wait_for(proc.wait(), timeout=30)
+            print("[AUDIO] Reproducido: " + archivo)
+        except asyncio.TimeoutError:
+            try:
+                proc.kill()
+            except ProcessLookupError:
+                pass
+            print("[AUDIO] ffplay no termino a tiempo; proceso terminado.")
         return
 
     if os.name == "nt":
@@ -1223,8 +1708,37 @@ async def procesar_consulta(usuario: str, pregunta: str, etiqueta: str, reproduc
         await momento_gracias(usuario, regalo, reproducir_audio)
 
     pregunta = re.sub(r"\s+", " ", (pregunta or "").strip())[:200] or "Lectura general"
+    actualizar_actividad()
+    registrar_evento_sesion("lecturas", 1, usuario)
     match = extraer_match(pregunta)
-    tirada = sacar_3_cartas_match(*match) if match else sacar_3_cartas()
+    clave_memoria = clave_usuario or _clave_usuario(usuario)
+    try:
+        contexto_memoria = construir_contexto_memoria_tiktok(clave_memoria, pregunta)
+    except Exception as exc:
+        print(f"[MEMORIA] No se pudo construir el contexto: {exc}")
+        contexto_memoria = ""
+
+    def _llamar_con_contexto(func, *args, **extra_kwargs):
+        """Pasa memoria/match solo si hay datos; tolera dobles de prueba antiguos."""
+        kwargs = {}
+        if contexto_memoria:
+            kwargs["contexto_memoria"] = contexto_memoria
+        if match:
+            kwargs["match"] = match
+        kwargs.update(extra_kwargs)
+        if not kwargs:
+            return func(*args)
+        try:
+            return func(*args, **kwargs)
+        except TypeError:
+            return func(*args)
+
+    _extendida = bool(regalo) and len(_lista_lecturas) > LISTA_LECTURAS_MAX
+    if _extendida:
+        tirada = sacar_6_cartas_match(*match) if match else sacar_6_cartas()
+        print(f"[EXTENDIDA] {usuario}: lectura de 6 cartas (lista > {LISTA_LECTURAS_MAX}).")
+    else:
+        tirada = sacar_3_cartas_match(*match) if match else sacar_3_cartas()
     tirada_texto = formatear_tirada(tirada)
     print(f"\n{'='*50}\n[EN DIRECTO] Consultante: {usuario} | Tipo: {etiqueta}")
     if match:
@@ -1238,9 +1752,21 @@ async def procesar_consulta(usuario: str, pregunta: str, etiqueta: str, reproduc
 
     # Frase de relleno mientras la IA procesa la primera carta.
     # La primera carta se genera en paralelo al audio de relleno.
+    _max_palabras_carta = 120 if regalo else MAX_PALABRAS_IA
+    _creativo = bool(regalo)
+    _roles = ROLES_CARTA_6 if _extendida else ROLES_CARTA_3
     async def _generar_carta_async(idx: int) -> str:
         return await asyncio.to_thread(
-            generar_interpretacion_carta, tirada[idx], pregunta, usuario, idx, len(tirada)
+            _llamar_con_contexto,
+            generar_interpretacion_carta,
+            tirada[idx],
+            pregunta,
+            usuario,
+            idx,
+            len(tirada),
+            max_palabras=_max_palabras_carta,
+            creativo=_creativo,
+            roles=_roles,
         )
 
     tarea_carta = asyncio.create_task(_generar_carta_async(0)) if tirada else None
@@ -1281,11 +1807,13 @@ async def procesar_consulta(usuario: str, pregunta: str, etiqueta: str, reproduc
         else:
             tarea_sintesis = asyncio.create_task(
                 asyncio.to_thread(
+                    _llamar_con_contexto,
                     _generar_sintesis_final,
                     tirada,
                     pregunta,
                     usuario,
                     list(interpretaciones_audio),
+                    creativo=bool(regalo),
                 )
             )
 
@@ -1300,7 +1828,10 @@ async def procesar_consulta(usuario: str, pregunta: str, etiqueta: str, reproduc
     if tarea_sintesis:
         sintesis = await tarea_sintesis
     else:
-        sintesis = _generar_sintesis_final(tirada, pregunta, usuario, interpretaciones_audio)
+        sintesis = _llamar_con_contexto(
+            _generar_sintesis_final, tirada, pregunta, usuario, interpretaciones_audio,
+            creativo=bool(regalo),
+        )
     interpretaciones_audio.append(sintesis)
     interpretaciones_visual.append(sintesis)
 
@@ -1318,6 +1849,11 @@ async def procesar_consulta(usuario: str, pregunta: str, etiqueta: str, reproduc
 
     print(f"[OVERLAY FINAL - VISUAL]: {respuesta_visual}\n{'='*50}")
     escribir_estado("fin", usuario, pregunta, tirada, respuesta_visual, ronda, match)
+
+    try:
+        registrar_memoria_usuario(clave_memoria, pregunta, tirada, interpretacion_completa)
+    except Exception as exc:
+        print(f"[MEMORIA] No se pudo registrar la lectura: {exc}")
 
     # Brief para clip (sin CTA)
     try:
@@ -1362,6 +1898,11 @@ async def procesar_cola():
                 print(f"[ERROR CONSULTA] Falló la lectura de {usuario}: {exc}")
             finally:
                 cola.task_done()
+                # Marcar como consumida en la lista
+                for entrada in _lista_lecturas:
+                    if entrada.get("usuario") == usuario and entrada.get("pregunta") == pregunta and not entrada.get("consumida"):
+                        entrada["consumida"] = True
+                        break
             # pausa visible entre lecturas (ritmo de live, evita encimar)
             if PAUSA_ENTRE_LECTURAS_SEG > 0 and not cola.empty():
                 escribir_estado("pausando", "Siguiente consulta", "Respira... preparando la próxima lectura", [], "")
@@ -1380,6 +1921,11 @@ async def encolar_consulta(prioridad: int, usuario: str, pregunta: str, etiqueta
         print(f"[COLA LLENA] Se omitió consulta de {usuario}.")
         return False
     await cola.put((prioridad, next(_contador_orden), usuario, pregunta, etiqueta, regalo, clave))
+    # Registrar en la lista de lecturas pendientes
+    _lista_lecturas.append({"usuario": usuario, "pregunta": pregunta, "ts": time.monotonic(), "consumida": False})
+    if len(_lista_lecturas) >= LISTA_LECTURAS_MAX:
+        print(f"[LISTA] {len(_lista_lecturas)} usuarios pendientes. Pidiendo flor para la lectura.")
+        escribir_aviso(f"✦ La lista de lecturas tiene {len(_lista_lecturas)} usuarios. Envía una flor para la lectura extendida de 6 cartas.")
     if not _procesando:
         _procesando = True
         asyncio.create_task(procesar_cola())
@@ -1395,9 +1941,21 @@ def _modelos_instalados() -> list:
 
 def verificar_entorno() -> int:
     print("=== Verificación del entorno ===")
-    print(f"Modelo Ollama configurado: {MODELO_OLLAMA}")
+    print(f"Modelo principal (OpenRouter): {OPENROUTER_MODEL or '(no configurado)'}")
+    print(f"Modelo respaldo (Ollama): {MODELO_OLLAMA}")
     print(f"Modo de lectura: {MODO_LECTURA} | Espera máxima de IA: {MAX_ESPERA_IA:.0f}s | Palabras máx: {MAX_PALABRAS_IA}")
     print(f"Voz Edge TTS: {VOZ_AVATAR}")
+    print(
+        "TikTokLiveClient: "
+        + (
+            "instalado"
+            if TikTokLiveClient is not None
+            else "no instalado (solo necesario para conectar a TikTok; el modo local no lo requiere)"
+        )
+    )
+    if edge_tts is None:
+        print("[ERROR] Falta la dependencia 'edge-tts' (instala con: pip install edge-tts). El bot quedaría mudo.")
+        return 1
     print(f"ffplay disponible: {'SI' if shutil.which('ffplay') else 'NO (se usará wmplayer en Windows)'}")
     print(f"Cartas en mazo: {len(MAZO_COMPLETO)}")
     print(f"Comando de tirada: {COMANDO_TIRADA} | Cooldown: {COOLDOWN_SEGUNDOS}s | Cola: {MAX_COLA}")
@@ -1405,6 +1963,10 @@ def verificar_entorno() -> int:
     if WHATSAPP_CONSULTA:
         print(f"WhatsApp consulta: {WHATSAPP_CONSULTA}")
     print(f"Modo chat: {MODO_CHAT}")
+    if OPENROUTER_API_KEY and OPENROUTER_MODEL:
+        print(f"OpenRouter configurado: {OPENROUTER_MODEL}")
+    else:
+        print("[AVISO] OpenRouter no configurado (solo Ollama disponible)")
     try:
         modelos = _modelos_instalados()
         print(f"Ollama activo. Modelos instalados: {modelos}")
@@ -1432,7 +1994,7 @@ def benchmark_modelos() -> int:
         return 1
 
     prompt = (
-        "Brujita mística de TikTok. En 40 palabras, interpreta estas cartas para Luna: "
+        "Oráculo Sereno de TikTok. En 40 palabras, interpreta estas cartas para Luna: "
         "El Sol al derecho, Sota de Copas al derecho, Caballero de Copas invertida. "
         "Sin emojis ni asteriscos."
     )
@@ -1447,7 +2009,7 @@ def benchmark_modelos() -> int:
                     "model": modelo,
                     "prompt": prompt,
                     "stream": False,
-                    "keep_alive": "5m",
+                    "keep_alive": "24h",
                     "options": {"temperature": 0.6, "num_predict": 60, "num_ctx": 512},
                 },
                 timeout=600,
@@ -1470,11 +2032,226 @@ def benchmark_modelos() -> int:
     return 0
 
 
+def actualizar_actividad() -> None:
+    global _ultimo_evento_ts
+    _ultimo_evento_ts = time.monotonic()
+
+
+def registrar_evento_sesion(tipo: str, cantidad: int = 1, usuario: str | None = None) -> None:
+    global _sesion_stats
+    if tipo in _sesion_stats:
+        _sesion_stats[tipo] = int(_sesion_stats.get(tipo, 0)) + int(cantidad)
+    if usuario:
+        _usuarios_sesion.add(str(usuario).strip().lower())
+        _sesion_stats["usuarios_unicos"] = len(_usuarios_sesion)
+
+
+def exportar_sesion() -> None:
+    if not SESION_ANALITICA_HABILITADA:
+        return
+    datos = {
+        "inicio": _sesion_inicio,
+        "fin": time.time(),
+        "duracion_seg": round(time.time() - _sesion_inicio, 1) if _sesion_inicio else 0,
+        "stats": dict(_sesion_stats),
+    }
+    try:
+        with open(SESION_ANALITICA_PATH, "w", encoding="utf-8") as f:
+            json.dump(datos, f, ensure_ascii=False, indent=2)
+        print(f"[SESION] Exportada a {SESION_ANALITICA_PATH}")
+    except OSError as exc:
+        print(f"[SESION] No se pudo exportar: {exc}")
+
+
+def _frase_inactividad() -> str:
+    if not INACTIVIDAD_HABILITADA:
+        return ""
+    try:
+        prompt = "Escribe una frase breve (max 15 palabras) para invitar al chat a participar en un live de tarot."
+        respuesta = consultar_modelo(prompt, num_predict=40, num_ctx=256, temperature=0.7, timeout=8)
+        if respuesta:
+            return limpiar_texto_ia(respuesta)
+    except Exception:
+        pass
+    return INACTIVIDAD_FRASE
+
+
+def _hilo_inactividad() -> None:
+    global _inactividad_disparada_ts
+    while True:
+        time.sleep(5)
+        if not INACTIVIDAD_HABILITADA or _estado_conexion != "online":
+            continue
+        if _procesando:
+            continue
+        ahora = time.monotonic()
+        if _ultimo_evento_ts <= 0 or ahora - _ultimo_evento_ts < INACTIVIDAD_SEG:
+            continue
+        if ahora - _inactividad_disparada_ts < INACTIVIDAD_SEG:
+            continue
+        _inactividad_disparada_ts = ahora
+        frase = _frase_inactividad()
+        if not frase:
+            continue
+        escribir_aviso(frase)
+        if INACTIVIDAD_VOZ:
+            try:
+                import asyncio
+                asyncio.run(hablar_avatar(frase, True))
+            except Exception as exc:
+                print(f"[INACTIVIDAD] Error de voz: {exc}")
+
+
+def _cargar_puntos() -> None:
+    global _puntos_usuarios
+    try:
+        data = json.loads(Path(PUNTOS_PATH).read_text(encoding="utf-8"))
+        if isinstance(data, dict):
+            _puntos_usuarios = data
+    except Exception:
+        _puntos_usuarios = {}
+
+
+def _guardar_puntos() -> None:
+    try:
+        Path(PUNTOS_PATH).write_text(json.dumps(_puntos_usuarios, ensure_ascii=False, indent=2), encoding="utf-8")
+    except Exception as exc:
+        print(f"[PUNTOS] No se pudo guardar: {exc}")
+
+
+def sumar_puntos(clave: str, usuario: str, cantidad: int, motivo: str = "") -> int:
+    if not PUNTOS_HABILITADOS or cantidad <= 0:
+        return 0
+    fila = _puntos_usuarios.setdefault(clave, {"usuario": usuario, "puntos": 0, "nivel": 1})
+    fila["usuario"] = usuario
+    fila["puntos"] = int(fila.get("puntos", 0)) + int(cantidad)
+    fila["nivel"] = max(1, fila["puntos"] // 100 + 1)
+    _guardar_puntos()
+    return cantidad
+
+
+def puede_respuesta_corta(clave: str) -> bool:
+    if not RESPUESTA_CORTA_HABILITADA:
+        return False
+    ahora = time.monotonic()
+    ultimo = _respuestas_cortas.get(clave, 0.0)
+    return (ahora - ultimo) >= RESPUESTA_CORTA_COOLDOWN_SEG
+
+
+async def responder_corto(usuario: str, pregunta: str, clave: str) -> None:
+    if not puede_respuesta_corta(clave):
+        return
+    prompt = f"Responde en {RESPUESTA_CORTA_MAX_PALABRAS} palabras o menos a esta pregunta de tarot: {pregunta}"
+    try:
+        respuesta = consultar_modelo(prompt, num_predict=RESPUESTA_CORTA_MAX_PALABRAS * 2, num_ctx=512, temperature=0.7, timeout=12)
+        texto = limpiar_texto_ia(respuesta) if respuesta else ""
+    except Exception:
+        texto = ""
+    if not texto:
+        texto = "El oráculo te envía energía positiva. Vuelve con un regalo para una lectura completa."
+    texto = recortar_palabras(texto, RESPUESTA_CORTA_MAX_PALABRAS)
+    _respuestas_cortas[clave] = time.monotonic()
+    escribir_aviso(f"✦ {usuario}: {texto}")
+    escribir_estado("fin", usuario, pregunta, [], texto)
+    try:
+        await hablar_avatar(texto, True)
+    except Exception as exc:
+        print(f"[RESPUESTA_CORTA] Error de voz: {exc}")
+
+
+def _cargar_catalogo() -> None:
+    global _catalogo_regalos
+    try:
+        data = json.loads(Path(REGALOS_CATALOGO_PATH).read_text(encoding="utf-8"))
+        if isinstance(data, dict):
+            _catalogo_regalos = data
+    except Exception:
+        _catalogo_regalos = {}
+
+
+def _guardar_catalogo() -> None:
+    try:
+        Path(REGALOS_CATALOGO_PATH).write_text(json.dumps(_catalogo_regalos, ensure_ascii=False, indent=2), encoding="utf-8")
+    except Exception as exc:
+        print(f"[CATALOGO] No se pudo guardar: {exc}")
+
+
+def actualizar_catalogo(regalo: str, diamantes: int) -> None:
+    if not REGALOS_CATALOGO_HABILITADO:
+        return
+    nombre = (regalo or "Regalo").strip()
+    fila = _catalogo_regalos.setdefault(nombre, {"nombre": nombre, "diamantes": 0, "veces": 0})
+    fila["diamantes"] = max(int(fila.get("diamantes", 0)), max(0, int(diamantes)))
+    fila["veces"] = int(fila.get("veces", 0)) + 1
+    _guardar_catalogo()
+
+
+async def saludar_nuevo_espectador(usuario: str, clave: str) -> bool:
+    """Saluda a un espectador nuevo con freno por usuario y global. Devuelve True si saludó."""
+    global _join_greeting_ultimo_global
+    if not JOIN_GREETING_ENABLED:
+        return False
+    ahora = time.monotonic()
+    # limpieza de entradas viejas
+    muertos = [k for k, v in _join_greetings.items() if ahora - v > JOIN_GREETING_COOLDOWN_SEG * 10]
+    for k in muertos:
+        _join_greetings.pop(k, None)
+    if clave in _join_greetings and ahora - _join_greetings[clave] < JOIN_GREETING_COOLDOWN_SEG:
+        return False
+    if ahora - _join_greeting_ultimo_global < JOIN_GREETING_GLOBAL_COOLDOWN_SEG:
+        return False
+    _join_greetings[clave] = ahora
+    _join_greeting_ultimo_global = ahora
+    aviso = f"✦ Bienvenido/a {usuario} — Para tu lectura: escribe tu pregunta en el chat y dale like"
+    escribir_aviso(aviso)
+    if JOIN_GREETING_VOICE and not _procesando:
+        try:
+            await hablar_avatar(f"Bienvenido {usuario}. Para tu lectura de cartas, escribe tu pregunta en el chat y dale like al live.", True)
+        except Exception as exc:
+            print(f"[SALUDO] Error de voz: {exc}")
+    return True
+
+
+async def charlar_con_usuario(usuario, texto, clave):
+    global _charla_ultimo_global
+    if not CHARLA_HABILITADA:
+        return False
+    ahora = time.monotonic()
+    if clave in _charla_ultimo_usuario and ahora - _charla_ultimo_usuario[clave] < CHARLA_COOLDOWN_SEG:
+        return False
+    if ahora - _charla_ultimo_global < CHARLA_GLOBAL_COOLDOWN_SEG:
+        return False
+    _charla_ultimo_usuario[clave] = ahora
+    _charla_ultimo_global = ahora
+    recurrente = saludo_recurrente(usuario, clave)
+    if recurrente:
+        frase = recurrente
+    else:
+        # Evitar repetir frases recientes
+        disponibles = [f for f in _FRASES_CHARLA if f.format(usuario=usuario) not in _frases_recientes]
+        if not disponibles:
+            _frases_recientes.clear()
+            disponibles = list(_FRASES_CHARLA)
+        frase = random.choice(disponibles).format(usuario=usuario)
+        _frases_recientes.append(frase)
+        if len(_frases_recientes) > _FRASES_RECENTES_MAX:
+            _frases_recientes.pop(0)
+    escribir_aviso(frase)
+    if CHARLA_VOICE and not _procesando:
+        try:
+            await hablar_avatar(frase, True)
+        except Exception as exc:
+            print("[CHARLA] Error de voz: " + str(exc))
+    return True
+
+
 def crear_cliente() -> TikTokLiveClient:
     client = TikTokLiveClient(unique_id=TIKTOK_USERNAME)
 
     @client.on(ConnectEvent)
     async def on_connect(event: ConnectEvent):
+        global _sesion_inicio
+        _sesion_inicio = time.time()
         print(f"[CONECTADO] Escuchando chat en vivo de {TIKTOK_USERNAME}...")
         if MODO_CHAT == "comando":
             modo_txt = f"solo comando {COMANDO_TIRADA}"
@@ -1488,15 +2265,39 @@ def crear_cliente() -> TikTokLiveClient:
     @client.on(CommentEvent)
     async def on_comment(event: CommentEvent):
         texto = (event.comment or "").strip()
-        pregunta, origen = extraer_pregunta_comentario(texto)
-        if not pregunta:
-            return
         usuario = obtener_nombre_usuario(event.user)
         clave = _clave_usuario(event.user)
+        actualizar_actividad()
+        registrar_evento_sesion("comentarios", 1, usuario)
+        if texto.lower() == COMANDO_REGALOS:
+            escribir_aviso(resumen_regalos_texto())
+            return
+        if texto.lower().startswith(COMANDO_DESAFIO):
+            iniciar_desafio()
+            return
+        if texto.lower() == COMANDO_PUNTOS:
+            fila = _puntos_usuarios.get(clave, {"puntos": 0, "nivel": 1})
+            escribir_aviso(f"✦ {usuario}: {fila.get('puntos', 0)} puntos (nivel {fila.get('nivel', 1)})")
+            return
+        if resolver_desafio(texto, usuario):
+            return
+        pregunta, origen = extraer_pregunta_comentario(texto)
+        recordar_visitante(clave, usuario, pregunta if pregunta else None)
+        _publicar_chat(usuario, texto)
+        if not pregunta:
+            await charlar_con_usuario(usuario, texto, clave)
+            return
+        sumar_puntos(clave, usuario, PUNTOS_POR_COMENTARIO, "comentario")
         ahora = time.monotonic()
         if ahora - _ultimo_uso_usuario.get(clave, 0.0) < COOLDOWN_SEGUNDOS:
             return
         _purge_expirados()
+
+        # Respuesta corta sin cartas para no-donantes (una vez por cooldown)
+        if RESPUESTA_CORTA_HABILITADA and clave not in _regalos_resumen.get("usuarios", {}):
+            if puede_respuesta_corta(clave):
+                await responder_corto(usuario, pregunta, clave)
+            return
 
         # Si el usuario ya envió un regalo pendiente, emparejar regalo + pregunta real (VIP)
         regalo_pendiente = _regalos_pendientes.get(clave)
@@ -1511,6 +2312,7 @@ def crear_cliente() -> TikTokLiveClient:
         etiqueta = "Chat" if origen == "comando" else "Chat natural"
         if await encolar_consulta(2, usuario, pregunta, etiqueta, clave=clave):
             _ultimo_uso_usuario[clave] = ahora
+            escribir_aviso("Gracias " + usuario + " por tu pregunta. El oraculo la tiene en cuenta.")
             # Guardar pregunta reciente (no consumida) por si llega un regalo justo después.
             # No podemos cambiar prioridad en cola ya encolada, pero si llega regalo la
             # próxima pregunta de este usuario entra como VIP.
@@ -1518,25 +2320,37 @@ def crear_cliente() -> TikTokLiveClient:
 
     @client.on(GiftEvent)
     async def on_gift(event: GiftEvent):
+        actualizar_actividad()
         gift = getattr(event, "gift", None)
         if gift and getattr(gift, "streakable", False) and getattr(event, "streaking", False):
             return
 
-        # dedupe por id de regalo/evento
-        gid = _gift_id(event)
-        clave_evento = gid or f"{_clave_usuario(event.user)}:{getattr(gift,'gift_name','regalo')}:{getattr(event,'timestamp',int(time.time()))}"
+        if not gift:
+            return
+
+        # El ID del tipo de regalo no identifica una entrega: se usa el evento.
+        clave_evento = _gift_event_key(event)
         if clave_evento in _regalos_vistos:
             return
         _regalos_vistos[clave_evento] = time.monotonic()
 
         diamantes = _gift_diamantes(event)
-        if diamantes < MIN_DIAMANTES_VIP:
-            return
-
         usuario = obtener_nombre_usuario(event.user)
         clave = _clave_usuario(event.user)
-        regalo = getattr(gift, "gift_name", "Regalo") if gift else "Regalo"
+        regalo = getattr(gift, "gift_name", "Regalo")
+        registrar_regalo(usuario, regalo, diamantes, clave)
+        actualizar_catalogo(regalo, diamantes)
+        sumar_puntos(clave, usuario, max(1, diamantes) * PUNTOS_POR_REGALO_POR_DIAMANTE, "regalo")
+        registrar_evento_sesion("regalos", 1, usuario)
+        registrar_evento_sesion("diamantes", diamantes, usuario)
+        aviso_regalo = f"✦ {usuario} envió {regalo}" + (f" · {diamantes} ◆" if diamantes else "")
+        escribir_estado_conexion(_estado_conexion, aviso_regalo)
         _purge_expirados()
+
+        # Los regalos sin valor declarado se muestran, pero no activan VIP.
+        if diamantes < MIN_DIAMANTES_VIP:
+            print(f"[REGALO] {usuario} envió '{regalo}' sin valor VIP declarado.")
+            return
 
         # Caso pregunta->regalo: ya encolamos la lectura normal (no se puede repriorizar),
         # así que guardamos el regalo para la PRÓXIMA pregunta de este usuario (VIP).
@@ -1553,17 +2367,38 @@ def crear_cliente() -> TikTokLiveClient:
     if LikeEvent is not None:
         @client.on(LikeEvent)
         async def on_like(event: LikeEvent):
+            actualizar_actividad()
+            _u = obtener_nombre_usuario(getattr(event, "user", None))
+            _c = _clave_usuario(getattr(event, "user", None))
             try:
                 cantidad = int(getattr(event, "count", 1) or 1)
             except (TypeError, ValueError):
                 cantidad = 1
+            registrar_evento_sesion("likes", cantidad, None)
+            sumar_puntos(_c, _u, cantidad * PUNTOS_POR_LIKE, "like")
             if sumar_meta("likes", cantidad):
                 meta_desbloqueada("likes")
+            registrar_like_rafaga(cantidad)
             refrescar_metas()
+
+            # Si el usuario tiene una pregunta pendiente, encolar lectura de tarot
+            pendiente = _preguntas_pendientes.get(_c)
+            if pendiente and not pendiente.get("consumida"):
+                pendiente["consumida"] = True
+                _pregunta = pendiente.get("pregunta", "")
+                if _pregunta:
+                    await encolar_consulta(2, _u, _pregunta, "Like", clave=_c)
+                    _ultimo_uso_usuario[_c] = time.monotonic()
+                    print(f"[LIKE] {_u} dio like; se encola lectura por su pregunta.")
 
     if ShareEvent is not None:
         @client.on(ShareEvent)
         async def on_share(event: ShareEvent):
+            actualizar_actividad()
+            _u = obtener_nombre_usuario(getattr(event, "user", None))
+            _c = _clave_usuario(getattr(event, "user", None))
+            registrar_evento_sesion("shares", 1, None)
+            sumar_puntos(_c, _u, PUNTOS_POR_SHARE, "share")
             if sumar_meta("compartidos", 1):
                 meta_desbloqueada("compartidos")
             refrescar_metas()
@@ -1571,7 +2406,11 @@ def crear_cliente() -> TikTokLiveClient:
     if FollowEvent is not None:
         @client.on(FollowEvent)
         async def on_follow(event: FollowEvent):
+            actualizar_actividad()
             usuario = obtener_nombre_usuario(getattr(event, "user", None))
+            clave = _clave_usuario(getattr(event, "user", None))
+            registrar_evento_sesion("follows", 1, usuario)
+            sumar_puntos(clave, usuario, PUNTOS_POR_FOLLOW, "follow")
             if sumar_meta("seguidores", 1):
                 meta_desbloqueada("seguidores")
             refrescar_metas()
@@ -1579,6 +2418,11 @@ def crear_cliente() -> TikTokLiveClient:
     if JoinEvent is not None:
         @client.on(JoinEvent)
         async def on_join(event: JoinEvent):
+            actualizar_actividad()
+            usuario = obtener_nombre_usuario(getattr(event, "user", None))
+            clave = _clave_usuario(getattr(event, "user", None))
+            registrar_evento_sesion("usuarios_unicos", 0, usuario)
+            await saludar_nuevo_espectador(usuario, clave)
             # Solo refrescamos el estado para que el overlay muestre comunidad activa.
             refrescar_metas()
 
@@ -1592,6 +2436,7 @@ def crear_cliente() -> TikTokLiveClient:
         @client.on(LiveEndEvent)
         async def on_live_end(event: LiveEndEvent):
             print("[CONEXION] El directo terminó.")
+            exportar_sesion()
             escribir_estado_conexion("offline", "El directo terminó")
 
     return client
@@ -1629,6 +2474,195 @@ def ejecutar_cliente_con_reintentos() -> None:
         )
     else:
         escribir_estado_conexion("offline", "No se pudo conectar. Revisa TIKTOK_USERNAME y tu red.")
+
+
+def iniciar_servidor_overlay() -> None:
+    if not OVERLAY_SERVIDOR_HABILITADO:
+        return
+
+    directorio = OVERLAY_SERVIDOR_DIRECTORIO
+    if not directorio:
+        base = Path(__file__).resolve().parent
+        if (Path.cwd() / "overlay_live.html").is_file():
+            directorio = str(Path.cwd())
+        else:
+            directorio = str(base)
+
+    class Handler(SimpleHTTPRequestHandler):
+        def __init__(self, *args, **kwargs):
+            super().__init__(*args, directory=directorio, **kwargs)
+
+        def end_headers(self):
+            self.send_header("Access-Control-Allow-Origin", "*")
+            self.send_header("Cache-Control", "no-store, no-cache, must-revalidate, max-age=0")
+            super().end_headers()
+
+        def log_message(self, *args):
+            return
+
+    try:
+        servidor = ThreadingHTTPServer((OVERLAY_SERVIDOR_HOST, OVERLAY_SERVIDOR_PUERTO), Handler)
+    except OSError as exc:
+        # Si el puerto ya está ocupado por otro servidor que sirve el overlay,
+        # reutilizarlo silenciosamente en lugar de reportar un error.
+        try:
+            import urllib.request
+            url = f"http://{OVERLAY_SERVIDOR_HOST}:{OVERLAY_SERVIDOR_PUERTO}/overlay_live.html"
+            with urllib.request.urlopen(url, timeout=2) as resp:
+                if getattr(resp, "status", 0) == 200:
+                    print(f"[OVERLAY] Reutilizando servidor existente en http://{OVERLAY_SERVIDOR_HOST}:{OVERLAY_SERVIDOR_PUERTO}/overlay_live.html")
+                    return
+        except Exception:
+            pass
+        print(f"[OVERLAY] No se pudo iniciar el servidor en {OVERLAY_SERVIDOR_HOST}:{OVERLAY_SERVIDOR_PUERTO}: {exc}")
+        return
+    print(f"[OVERLAY] http://{OVERLAY_SERVIDOR_HOST}:{OVERLAY_SERVIDOR_PUERTO}/overlay_live.html")
+    print(f"[OVERLAY] http://{OVERLAY_SERVIDOR_HOST}:{OVERLAY_SERVIDOR_PUERTO}/overlay_minimal.html?fondo=1&avatar=1")
+    servidor.serve_forever()
+
+
+def iniciar_panel_web() -> None:
+    if not PANEL_WEB_HABILITADO:
+        return
+
+    class Handler(BaseHTTPRequestHandler):
+        def _send(self, code, body, ctype="text/html; charset=utf-8"):
+            data = body.encode("utf-8") if isinstance(body, str) else body
+            self.send_response(code)
+            self.send_header("Content-Type", ctype)
+            self.send_header("Content-Length", str(len(data)))
+            self.end_headers()
+            self.wfile.write(data)
+
+        def do_GET(self):
+            parsed = urlparse(self.path)
+            if parsed.path == "/":
+                html = """<!doctype html><html><head><meta charset='utf-8'><title>Panel Oráculo</title>
+<style>body{font-family:sans-serif;margin:20px}button{margin:4px;padding:8px 12px}</style></head><body>
+<h1>Panel de control Oráculo Sereno</h1>
+<p>Estado: <span id='estado'>cargando...</span></p>
+<p>
+<button onclick="accion('/toggle/tts')">Toggle TTS</button>
+<button onclick="accion('/toggle/ia')">Toggle IA</button>
+<button onclick="accion('/modo?value=rapida')">Modo rápido</button>
+<button onclick="accion('/modo?value=ia')">Modo IA</button>
+<button onclick="accion('/modo?value=auto')">Modo auto</button>
+</p>
+<p><input id='tts' placeholder='Texto de prueba TTS'><button onclick="testTts()">Probar TTS</button></p>
+<pre id='json'></pre>
+<script>
+async function accion(url){await fetch(url,{method:'POST'});refrescar();}
+async function testTts(){const t=encodeURIComponent(document.getElementById('tts').value||'hola');await fetch('/test-tts?texto='+t,{method:'POST'});}
+async function refrescar(){try{const r=await fetch('/estado');const d=await r.json();document.getElementById('estado').textContent=d.conexion||'sin datos';document.getElementById('json').textContent=JSON.stringify(d,null,2);}catch(e){document.getElementById('estado').textContent='error';}}
+setInterval(refrescar,2000);refrescar();
+</script></body></html>"""
+                self._send(200, html)
+            elif parsed.path == "/estado":
+                try:
+                    with open(ARCHIVO_ESTADO, "r", encoding="utf-8") as f:
+                        datos = json.load(f)
+                except Exception:
+                    datos = {}
+                datos["tts_habilitado"] = _tts_habilitado
+                datos["ia_habilitada"] = _ia_habilitada
+                datos["modo"] = _modo_actual
+                datos["puntos"] = _puntos_usuarios
+                datos["catalogo"] = list(_catalogo_regalos.values())[:20]
+                self._send(200, json.dumps(datos, ensure_ascii=False), "application/json; charset=utf-8")
+            else:
+                self._send(404, "not found", "text/plain; charset=utf-8")
+
+        def do_POST(self):
+            parsed = urlparse(self.path)
+            if parsed.path == "/toggle/tts":
+                global _tts_habilitado
+                with _panel_lock:
+                    _tts_habilitado = not _tts_habilitado
+                self._send(200, json.dumps({"tts_habilitado": _tts_habilitado}), "application/json; charset=utf-8")
+            elif parsed.path == "/toggle/ia":
+                global _ia_habilitada
+                with _panel_lock:
+                    _ia_habilitada = not _ia_habilitada
+                self._send(200, json.dumps({"ia_habilitada": _ia_habilitada}), "application/json; charset=utf-8")
+            elif parsed.path == "/modo":
+                global _modo_actual
+                qs = parse_qs(parsed.query)
+                valor = (qs.get("value") or [""])[0]
+                if valor in ("auto", "ia", "rapida"):
+                    with _panel_lock:
+                        _modo_actual = valor
+                self._send(200, json.dumps({"modo": _modo_actual}), "application/json; charset=utf-8")
+            elif parsed.path == "/test-tts":
+                qs = parse_qs(parsed.query)
+                texto = (qs.get("texto") or [""])[0] or "prueba"
+                try:
+                    import asyncio
+                    asyncio.run(hablar_avatar(texto, True))
+                except Exception as exc:
+                    self._send(500, json.dumps({"error": str(exc)}), "application/json; charset=utf-8")
+                    return
+                self._send(200, json.dumps({"ok": True}), "application/json; charset=utf-8")
+            else:
+                self._send(404, "not found", "text/plain; charset=utf-8")
+
+        def log_message(self, *args):
+            return
+
+    try:
+        servidor = ThreadingHTTPServer(("127.0.0.1", PANEL_WEB_PUERTO), Handler)
+        print(f"[PANEL] http://127.0.0.1:{PANEL_WEB_PUERTO}")
+        servidor.serve_forever()
+    except Exception as exc:
+        print(f"[PANEL] No se pudo iniciar: {exc}")
+
+
+def _hilo_heartbeat_ia() -> None:
+    """Envía un ping mínimo cada 5 minutos para mantener el modelo cargado en RAM."""
+    if not PRE_CALENTAR:
+        return
+    import time as _t
+    while True:
+        _t.sleep(300)  # 5 minutos
+        try:
+            requests.post(
+                OLLAMA_URL,
+                json={
+                    "model": MODELO_OLLAMA,
+                    "prompt": "ok",
+                    "stream": False,
+                    "keep_alive": "24h",
+                    "options": {"num_predict": 1, "num_ctx": 128},
+                },
+                timeout=30,
+            )
+            print("[HEARTBEAT] Modelo mantenido en RAM.")
+        except Exception as exc:
+            print(f"[HEARTBEAT] Error: {exc}")
+
+
+def _hilo_fondo_audio() -> None:
+    """Reproduce un audio de fondo relajante en loop mientras el bot está activo."""
+    if not FONDO_AUDIO_HABILITADO:
+        return
+    import shutil
+    ffplay_path = shutil.which("ffplay")
+    if not ffplay_path:
+        print("[FONDO] ffplay no disponible; audio de fondo desactivado.")
+        return
+    archivo = FONDO_AUDIO_ARCHIVO
+    if not os.path.isfile(archivo):
+        print(f"[FONDO] Archivo no encontrado: {archivo}")
+        return
+    while True:
+        try:
+            subprocess.run(
+                [ffplay_path, "-nodisp", "-autoexit", "-loglevel", "quiet", "-volume", str(FONDO_AUDIO_VOLUMEN), archivo],
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+            )
+        except Exception as exc:
+            print(f"[FONDO] Error: {exc}")
+            time.sleep(5)
 
 
 def main():
@@ -1669,13 +2703,31 @@ def main():
         asyncio.run(procesar_consulta(args.usuario, args.pregunta, "PRUEBA OFFLINE", reproducir_audio=not args.no_audio))
         return
 
+    _cargar_puntos()
+    _cargar_catalogo()
     if TIKTOK_USERNAME == "@tu_usuario_tiktok":
         print("[ADVERTENCIA] Configura TIKTOK_USERNAME en .env antes de conectar a un directo real.")
         print("            Ejecuta: python configurar.py")
     print(f"Iniciando motor de TikTok Live para {TIKTOK_USERNAME}...")
+    if OVERLAY_SERVIDOR_HABILITADO:
+        threading.Thread(target=iniciar_servidor_overlay, daemon=True, name="overlay-http").start()
+        time.sleep(0.3)
     if _modo_actual != "rapida":
         calentar_modelo()
-    ejecutar_cliente_con_reintentos()
+    if INACTIVIDAD_HABILITADA:
+        threading.Thread(target=_hilo_inactividad, daemon=True, name="inactividad").start()
+    if FONDO_AUDIO_HABILITADO:
+        threading.Thread(target=_hilo_fondo_audio, daemon=True, name="fondo-audio").start()
+        print(f"[FONDO] Audio de fondo: {FONDO_AUDIO_ARCHIVO}")
+    if PRE_CALENTAR:
+        threading.Thread(target=_hilo_heartbeat_ia, daemon=True, name="heartbeat-ia").start()
+        print("[HEARTBEAT] Ping cada 5 min para mantener el modelo cargado.")
+    if PANEL_WEB_HABILITADO:
+        threading.Thread(target=iniciar_panel_web, daemon=True, name="panel").start()
+    try:
+        ejecutar_cliente_con_reintentos()
+    finally:
+        exportar_sesion()
 
 
 if __name__ == "__main__":

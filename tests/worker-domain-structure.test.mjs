@@ -16,4 +16,5 @@ test("la configuración y el esquema usan el dominio del Worker", async () => {
 
   assert.match(config, /main = "services\/worker\/src\/index\.js"/);
   assert.match(schema, /clientes_pagos/);
+  assert.match(schema, /reading_claims/);
 });

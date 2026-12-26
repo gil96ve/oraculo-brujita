@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>Overlay Live — La Brujita del Oráculo</title>
+<title>Overlay Live — Oráculo Sereno</title>
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
 <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;500;600&family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
@@ -15,13 +15,13 @@
      ============================================================ */
 
   :root {
-    --abyss: #0A060C;
-    --surface: #140E1A;
-    --gold: #C9A84C;
-    --gold-pale: #E8D5A3;
-    --candle: #F5E6A0;
-    --rose: #D47A9E;
-    --silver: #B8B3C7;
+    --abyss: #FFFFFF;
+    --surface: #FFFDF8;
+    --gold: #8A5A2B;
+    --gold-pale: #B89A6A;
+    --candle: #D4A85A;
+    --rose: #C45A7E;
+    --silver: #625B66;
     --wine: #8B2D3E;
     --font-display: "Cinzel", Georgia, serif;
     --font-ui: "DM Sans", system-ui, sans-serif;
@@ -66,7 +66,7 @@
     display: flex;
     flex-direction: column;
     padding: var(--safe-top) var(--safe-x) var(--safe-bottom);
-    color: #EFE6F5;
+    color: #27232B;
     font-family: var(--font-ui);
   }
 
@@ -379,6 +379,16 @@
 
   /* Un nombre de carta largo ("Caballero de Espadas") baja de línea
      sin empujar el símbolo ni salirse de la cara de la carta. */
+  .cara-img {
+    flex: 1 1 auto;
+    width: 100%;
+    max-height: 260px;
+    object-fit: contain;
+    border-radius: 12px;
+    margin: 8px 0;
+    filter: drop-shadow(0 8px 18px rgba(0,0,0,.55));
+  }
+
   .cara-nombre {
     font-family: var(--font-display);
     font-size: 26px;
@@ -855,7 +865,7 @@
         <span class="avatar-halo"></span>
         <img class="avatar-mini" src="assets/avatar-brujita.svg" alt="" />
       </div>
-      <h1 class="brand-title">La Brujita del Oráculo</h1>
+      <h1 class="brand-title">Oráculo Sereno</h1>
       <p class="brand-handle" id="brand-handle"></p>
       <div class="rule"></div>
       <span class="brand-sub" id="brand-sub">Lectura en vivo · 3 cartas</span>
@@ -863,7 +873,6 @@
 
     <section class="consulta" aria-live="polite">
       <p class="consulta-quien" id="quien"></p>
-      <p class="consulta-pregunta" id="pregunta"></p>
       <p class="match-badge" id="match-badge" hidden></p>
       <p class="consulta-hint" id="consulta-hint">Escribe tu nombre + tu pregunta en el chat</p>
     </section>
@@ -874,8 +883,8 @@
 
     <!-- aria-live="off": el texto se escribe carácter a carácter y con
          aria-live="polite" un lector de pantalla lo anunciaría en cada letra. -->
-    <section class="voz" id="voz" aria-live="off" aria-label="La brujita dice">
-      <div class="voz-etiqueta"><span class="pulso" aria-hidden="true"></span><span>La brujita dice</span></div>
+    <section class="voz" id="voz" aria-live="off" aria-label="Oráculo Sereno dice">
+      <div class="voz-etiqueta"><span class="pulso" aria-hidden="true"></span><span>Oráculo Sereno dice</span></div>
       <p class="voz-texto" id="voz-texto"></p>
     </section>
 
@@ -910,17 +919,17 @@
       <div class="idle-inner">
         <div class="idle-avatar-wrap">
           <span class="avatar-halo" aria-hidden="true"></span>
-          <img class="idle-avatar" src="assets/avatar-brujita.svg" alt="La Brujita del Oráculo" />
+          <img class="idle-avatar" src="assets/avatar-brujita.svg" alt="Oráculo Sereno" />
         </div>
+          <p class="idle-texto">Escríbela en el chat y te leo 3 cartas.</p>
         <p class="idle-titulo">¿Tienes una pregunta que no te deja dormir?</p>
-        <p class="idle-texto">Escríbela en el chat y te leo 3 cartas.</p>
-        <div class="idle-comando" id="idle-comando">Escribe tu nombre + pregunta en el chat</div>
+      <div class="idle-comando" id="idle-comando">Escribe tu nombre + pregunta en el chat</div>
         <p class="idle-gift">♥ Si te gusta mi lectura, puedes regalarme una estrella</p>
       </div>
     </div>
 
     <section class="gracias" id="gracias" aria-live="polite">
-      <img class="gracias-avatar" src="assets/avatar-brujita.svg" alt="La Brujita agradece el regalo" />
+      <img class="gracias-avatar" src="assets/avatar-brujita.svg" alt="Oráculo Sereno agradece el regalo" />
       <p class="gracias-etiqueta">✦ Gracias por el regalo ✦</p>
       <p class="gracias-nombre" id="gracias-nombre"></p>
       <p class="gracias-regalo" id="gracias-regalo"></p>
@@ -1035,6 +1044,27 @@ const SIMBOLOS = {
   Mayor: `<svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="24"/><path d="M50 10v10M50 80v10M10 50h10M80 50h10M22 22l7 7M71 71l7 7M78 22l-7 7M29 71l-7 7"/><circle cx="50" cy="50" r="8"/></svg>`
 };
 
+const MAYORES_LIVE = {
+  "0. El Loco": "0-el-loco", "I. El Mago": "01-el-mago", "II. La Sacerdotisa": "02-la-sacerdotisa",
+  "III. La Emperatriz": "03-la-emperatriz", "IV. El Emperador": "04-el-emperador", "V. El Sumo Sacerdote": "05-el-sumo-sacerdote",
+  "VI. Los Enamorados": "06-los-enamorados", "VII. El Carro": "07-el-carro", "VIII. La Fuerza": "08-la-fuerza",
+  "IX. El Ermitaño": "09-el-ermitano", "X. La Rueda de la Fortuna": "10-la-rueda-de-la-fortuna", "XI. La Justicia": "11-la-justicia",
+  "XII. El Colgado": "12-el-colgado", "XIII. La Muerte": "13-la-muerte", "XIV. La Templanza": "14-la-templanza",
+  "XV. El Diablo": "15-el-diablo", "XVI. La Torre": "16-la-torre", "XVII. La Estrella": "17-la-estrella",
+  "XVIII. La Luna": "18-la-luna", "XIX. El Sol": "19-el-sol", "XX. El Juicio": "20-el-juicio", "XXI. El Mundo": "21-el-mundo"
+};
+const CARD_FILES_LIVE = Object.assign({}, MAYORES_LIVE);
+Object.entries({ Bastos: "bastos", Copas: "copas", Espadas: "espadas", Oros: "oros" }).forEach(([palo, slug]) => {
+  ["As", "Dos", "Tres", "Cuatro", "Cinco", "Seis", "Siete", "Ocho", "Nueve", "Diez", "Sota", "Caballero", "Reina", "Rey"].forEach((numero, i) => {
+    CARD_FILES_LIVE[`${numero} de ${palo}`] = `${slug}-${["01","02","03","04","05","06","07","08","09","10","11","12","13","14"][i]}-${numero.toLowerCase()}`;
+  });
+});
+function archivoCartaLive(nombre) {
+  if (CARD_FILES_LIVE[nombre]) return CARD_FILES_LIVE[nombre];
+  const clave = Object.keys(MAYORES_LIVE).find(k => k.split(". ").pop() === String(nombre || "").trim());
+  return clave ? MAYORES_LIVE[clave] : null;
+}
+
 function paloDe(nombre) {
   for (const palo of ["Bastos", "Copas", "Espadas", "Oros"]) {
     if (nombre.includes(` de ${palo}`)) return palo;
@@ -1057,6 +1087,8 @@ const LUNA = `<svg class="back-moon" viewBox="0 0 100 100" aria-hidden="true" fi
 
 function crearCarta(carta, indice) {
   const palo = paloDe(carta.nombre || "");
+  const archivo = archivoCartaLive(carta.nombre || "");
+  const imgCarta = archivo ? `<img class="cara-img" src="assets/cartas/${archivo}.jpg" alt="${escapar(carta.nombre)}" loading="eager" decoding="async" />` : `<div>${SIMBOLOS[palo]}</div>`;
   const slot = document.createElement("div");
   slot.className = "slot";
   slot.innerHTML = `
@@ -1065,9 +1097,7 @@ function crearCarta(carta, indice) {
       <div class="card-back">${LUNA}</div>
       <div class="card-face">
         <div class="cara-arriba">${palo === "Mayor" ? "Arcano Mayor" : `Arcano Menor · ${palo}`}</div>
-        <div class="cara-simbolo">${SIMBOLOS[palo]}</div>
-        <div class="cara-nombre">${escapar(carta.nombre)}</div>
-        <div class="cara-pie"></div>
+        ${imgCarta}
       </div>
     </div>
   `;
@@ -1194,7 +1224,6 @@ function aplicarEstado(estado) {
     ultimaRonda = ronda;
     ultimaCartaActual = -1;
     $quien.textContent = estado.usuario ? `Consulta de ${estado.usuario}` : "Consulta";
-    $pregunta.textContent = estado.pregunta ? `“${estado.pregunta}”` : "";
     pintarCartas(estado.cartas);
     escribirTexto("");
   }
@@ -1239,7 +1268,6 @@ function aplicarEstado(estado) {
 
   if (etapa === "pausando") {
     $quien.textContent = estado.usuario || "Siguiente consulta";
-    $pregunta.textContent = estado.pregunta || "Preparando la próxima lectura...";
     escribirTexto(estado.lectura || "");
   }
 
@@ -1247,7 +1275,6 @@ function aplicarEstado(estado) {
     ultimaRonda = null;
     ultimaCartaActual = -1;
     $quien.textContent = "";
-    $pregunta.textContent = "";
     pintarCartas([]);
     escribirTexto("");
   }

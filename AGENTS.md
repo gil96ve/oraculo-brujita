@@ -1,4 +1,4 @@
-# Reglas para agentes — Oráculo de la Brujita
+# Reglas para agentes — Oráculo Sereno
 
 ## 1. Inspeccionar, evaluar y verificar
 - Antes de tocar nada: mirar `git status`, leer los archivos implicados y comprobar el estado real (procesos, puertos, HTTP, servicios) con comandos acotados.
@@ -8,13 +8,13 @@
 ## 2. Delegación a modelos gratuitos (ahorro de tokens)
 - Reparto de trabajo: el orquestador inspecciona, planifica, integra y verifica; la ejecución se delega salvo que la tarea sea trivial (≤3 llamadas, 1 archivo, sin riesgo).
 - Antes de delegar, comprobar vigencia con `tools.opencode.models({provider:"opencode", type:"chat", all:true})` y actualizar `docs/modelos-opencode-gratis.txt` si cambió la lista.
-- Matriz verificada el 2026-12-21 (todos con costo $0):
+- Matriz verificada el 2026-12-25 (todos con costo $0; 9 modelos chat; ver `docs/modelos-opencode-gratis.txt` y `docs/SUBMODELOS_TAREAS.md`):
 
   | Tarea | Modelo | Effort | Nota |
   |---|---|---|---|
   | Mecánica: formateo, renombres, docs, textos, revisión de listas | `opencode/flint-v1.1-free` | bajo | sin variantes; no refactors |
   | Moderada: bug localizado, test, script, refactor pequeño | `opencode/deepseek-v4.1-flash-free` | high | modelo por defecto |
-  | Compleja: arquitectura, debugging difuso, revisión profunda | `opencode/deepseek-v4.1-flash-free` | high/max | `opencode/subq-savant-1.4-free` (beta) solo como segunda opinión |
+  | Compleja: arquitectura, debugging difuso, revisión profunda | `opencode/deepseek-v4.1-flash-free` | high/max | segunda opinión: mismo modelo con effort max (`subq-savant-1.4-free` ya no figura en la lista 2026-12-25) |
   | Visión: capturas, overlay, UI | `opencode/nemotron-3.5-super-vl-free` | high | si falla el endpoint, reintentar 1 vez; luego pedir texto al usuario |
   | Reserva si el primario falla | `opencode/hy4-flash-free`, `opencode/big-pickle`, `opencode/iceman-free`, `opencode/mimo-v2.6-flash-free`, `opencode/nemotron-3.5-lightning-free` | según variante | usar por cuota/endpoint caído |
   | Clasificación | `opencode/jev-1.13-free` (decision) | — | para `classify` |

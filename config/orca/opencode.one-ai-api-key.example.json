@@ -1,26 +1,30 @@
 {
   "$schema": "https://opencode.ai/config.json",
   "model": "REEMPLAZAR_PROVEEDOR/REEMPLAZAR_MODELO",
-  "provider": {
+  "providers": {
     "one-ai-api-key": {
-      "npm": "@ai-sdk/openai-compatible",
       "name": "One AI API Key",
-      "options": {
-        "baseURL": "https://api.oneaiapikey.com/v1",
-        "apiKey": "{env:ONEAIAPIKEY_API_KEY}"
+      "env": ["ONEAIAPIKEY_API_KEY"],
+      "package": "@opencode/ai/providers/openai-compatible",
+      "settings": {
+        "baseURL": "https://api.oneaiapikey.com/v1"
       },
       "models": {
         "claude-sonnet-5-5": {
-          "name": "Claude Sonnet 5.5"
+          "name": "Claude Sonnet 5.5",
+          "modelID": "claude-sonnet-5-5"
         },
         "claude-opus-5-5": {
-          "name": "Claude Opus 5.5"
+          "name": "Claude Opus 5.5",
+          "modelID": "claude-opus-5-5"
         },
         "gpt-6.1-sol": {
-          "name": "GPT-6.1 Sol"
+          "name": "GPT-6.1 Sol",
+          "modelID": "gpt-6.1-sol"
         },
         "glm-5-3-flash": {
-          "name": "GLM-5.3 Flash"
+          "name": "GLM-5.3 Flash",
+          "modelID": "glm-5-3-flash"
         }
       }
     }

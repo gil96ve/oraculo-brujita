@@ -1,4 +1,4 @@
-# Plan de continuación — Oráculo de la Brujita (web + bot TikTok)
+# Plan de continuación — Oráculo Sereno (web + bot TikTok)
 
 Fecha: 2026-12-20
 Base: `docs/PLAN_MEJORAS_LECTURA.md` (fases A–D) + cambios P0 de esta semana.

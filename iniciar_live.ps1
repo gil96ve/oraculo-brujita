@@ -7,10 +7,9 @@
     - Levanta en segundo plano (oculto) `python -m http.server 8000 --bind 127.0.0.1`
       en la carpeta del proyecto si el puerto 8000 esta libre, y espera a que
       http://127.0.0.1:8000/overlay_live.html responda 200. Si ya esta sirviendo, lo reutiliza.
-    - Lanza OBS con --startvirtualcam si no esta abierto. Si ya esta abierto, solo avisa
-      y nunca lo cierra.
+      (El bot tambien sirve el overlay embebido; si ya esta corriendo se reutiliza.)
     - Lanza `python -u live_tarot_bot.py` en una ventana visible (salvo -SinBot) y muestra
-      las instrucciones para TikTok LIVE Studio.
+      las instrucciones para TikTok LIVE Studio (fuente Navegador, sin OBS).
     - No toca .env, secretos ni configuracion de OBS/TikTok.
 
 .PARAMETER SinBot
@@ -47,13 +46,14 @@ $ErrorActionPreference = 'Stop'
 $Raiz = $PSScriptRoot
 if ([string]::IsNullOrWhiteSpace($Raiz)) { $Raiz = (Get-Location).Path }
 
-$UrlOverlay = "http://127.0.0.1:$Puerto/overlay_live.html"
+$UrlOverlay = "http://127.0.0.1:$Puerto/overlay_minimal.html?fondo=1&avatar=1"
 $ObsExe = 'C:\Program Files\obs-studio\bin\64bit\obs64.exe'
 $PidFile = Join-Path $env:TEMP "oraculo_tarot_live_http_$Puerto.pid"
 
 function Get-PythonExe {
-    $venv = Join-Path $Raiz '.venv\Scripts\python.exe'
-    if (Test-Path -LiteralPath $venv) { return $venv }
+    # Usar el Python base (evita el shim del venv que crea un segundo proceso)
+    $base = 'C:\Users\Gfive\AppData\Local\Programs\Python\Python313\python.exe'
+    if (Test-Path -LiteralPath $base) { return $base }
     $cmd = Get-Command python -ErrorAction SilentlyContinue
     if ($null -ne $cmd -and -not [string]::IsNullOrWhiteSpace($cmd.Source)) { return $cmd.Source }
     return $null
@@ -243,6 +243,8 @@ function Start-Obs {
 
 function Start-Bot {
     $botScript = Join-Path $Raiz 'live_tarot_bot.py'
+    # El Python base necesita el site-packages del venv para las dependencias.
+    $env:PYTHONPATH = (Join-Path $Raiz '.venv\Lib\site-packages')
     if (-not (Test-Path -LiteralPath $botScript)) {
         Write-Host "No se encontro live_tarot_bot.py en $Raiz." -ForegroundColor Red
         return $false
@@ -265,8 +267,18 @@ function Start-Bot {
         Write-Host "Ya existe un bot en ejecucion (PID $($existingBot.ProcessId)). No se lanza otra instancia." -ForegroundColor Yellow
         return $false
     }
+    & $python $botScript --check
+    if ($LASTEXITCODE -ne 0) {
+        Write-Host "La verificacion del bot fallo; no se lanza. Revisa 'python live_tarot_bot.py --check'." -ForegroundColor Red
+        return $false
+    }
     try {
         $bot = Start-Process -FilePath $python -ArgumentList @('-u', 'live_tarot_bot.py') -WorkingDirectory $Raiz -PassThru -ErrorAction Stop
+        Start-Sleep -Milliseconds 1200
+        if ($bot.HasExited) {
+            Write-Host "El bot termino al arrancar (codigo $($bot.ExitCode)); no se reporta exito." -ForegroundColor Red
+            return $false
+        }
         Write-Host "Bot lanzado en una ventana visible (PID $($bot.Id))." -ForegroundColor Green
         return $true
     } catch {
@@ -425,7 +437,7 @@ if ($Comprobar) {
 }
 
 Write-Host ""
-Write-Host "=== Oraculo de la Brujita - preparacion de TikTok Live ===" -ForegroundColor Cyan
+Write-Host "=== Oráculo Sereno - preparacion de TikTok Live ===" -ForegroundColor Cyan
 Write-Host "Carpeta: $Raiz"
 
 if (-not (Start-ServidorLocal)) {
@@ -433,25 +445,21 @@ if (-not (Start-ServidorLocal)) {
     exit 1
 }
 
-$obsEstado = Start-Obs
-
+# OBS ya no se lanza: el bot sirve el overlay directamente y TikTok LIVE Studio
+# lo consume con la fuente Navegador (sin OBS).
 Write-Host ""
 Write-Host "=== Instrucciones en TikTok LIVE Studio (PC) ===" -ForegroundColor Cyan
 Write-Host "  1. Abre TikTok LIVE Studio e inicia sesion."
-Write-Host "  2. En Fuentes pulsa '+' -> Camara -> elige 'OBS Virtual Camera'."
-Write-Host "     (Si tu version tiene fuente Navegador, puedes usar directamente"
-Write-Host "      $UrlOverlay en 1080x1920 y prescindir de OBS.)"
-if ($obsEstado -eq 'ya-abierto') {
-    Write-Host "  3. OBS ya estaba abierto: comprueba que la camara virtual esta iniciada" -ForegroundColor Yellow
-    Write-Host "     (OBS -> Iniciar camara virtual) y que la escena muestra el overlay." -ForegroundColor Yellow
-} elseif ($obsEstado -eq 'lanzado') {
-    Write-Host "  3. Espera a que OBS termine de abrir; la camara virtual se inicia con --startvirtualcam."
-} else {
-    Write-Host "  3. Abre OBS manualmente, carga tu escena con el overlay e inicia la camara virtual."
-}
-Write-Host "  4. Comprueba en la vista previa que se ve 'El oraculo ya esta aqui'."
-Write-Host "  5. Inicia el directo en TikTok LIVE Studio."
-Write-Host "  6. El bot lee el chat cuando el directo este activo (comando !tarot)."
+Write-Host "  2. En Fuentes pulsa '+' -> Navegador (Browser Source)."
+Write-Host "  3. URL: $UrlOverlay"
+Write-Host "     Ancho: 1080  Alto: 1920  (9:16)."
+Write-Host "     Overlay claro (minimal): $UrlOverlay"
+Write-Host "  4. Marca 'Permitir transparencia' si tu version lo ofrece."
+Write-Host "  5. Comprueba en la vista previa que se ve 'Oráculo Sereno'."
+Write-Host "  6. Inicia el directo en TikTok LIVE Studio."
+Write-Host "  7. El bot lee el chat cuando el directo este activo (comando !tarot)."
+Write-Host ""
+Write-Host "(Alternativa con OBS: abre OBS manualmente, carga el overlay y usa la camara virtual.)" -ForegroundColor DarkGray
 
 $py = Get-PythonExe
 if ([string]::IsNullOrWhiteSpace($py)) { $py = 'python' }

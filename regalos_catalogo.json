@@ -1,0 +1,22 @@
+{
+  "Rosa": {
+    "nombre": "Rosa",
+    "diamantes": 4,
+    "veces": 3
+  },
+  "Rose": {
+    "nombre": "Rose",
+    "diamantes": 1,
+    "veces": 6
+  },
+  "Heart Me": {
+    "nombre": "Heart Me",
+    "diamantes": 1,
+    "veces": 3
+  },
+  "Finger Heart": {
+    "nombre": "Finger Heart",
+    "diamantes": 5,
+    "veces": 1
+  }
+}

@@ -1,0 +1,394 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Oráculo Sereno — escena minimalista</title>
+<style>
+  :root {
+    --bg: #FFFFFF;
+    --panel: #FFFFFF;
+    --panel-2: #F7F3EC;
+    --text: #27232B;
+    --muted: #625B66;
+    --gold: #8A5A2B;
+    --line: rgba(138, 90, 43, .28);
+    --safe-top: 150px;
+    --safe-bottom: 300px;
+    --safe-x: 100px;
+  }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  html, body { margin: 0; width: 100%; height: 100%; overflow: hidden; background: var(--bg); }
+  body.con-fondo {
+    background:
+      radial-gradient(ellipse at 50% 18%, rgba(210, 179, 108, .20), transparent 58%),
+      linear-gradient(in oklch, #FFFDF8 0%, #F7F3EC 62%, #EFE7DA 100%);
+    background-color: var(--bg);
+  }
+  #scene {
+    position: absolute; inset: 0; width: 1080px; height: 1920px;
+    padding: var(--safe-top) var(--safe-x) var(--safe-bottom);
+    display: flex; flex-direction: column; gap: 28px;
+    color: var(--text); font-family: Arial, Helvetica, sans-serif;
+    transform-origin: top left;
+  }
+  .topbar { display: flex; align-items: center; justify-content: space-between; gap: 20px; }
+  .identity { display: flex; align-items: center; gap: 18px; min-width: 0; }
+  .avatar { width: 72px; height: 72px; object-fit: contain; flex: 0 0 auto; }
+  h1 { margin: 0; font-family: Georgia, serif; font-weight: 600; font-size: 30px; letter-spacing: 2px; text-transform: uppercase; }
+  .handle { margin: 7px 0 0; color: var(--muted); font-size: 22px; }
+  .connection { color: var(--gold); border: 1px solid var(--line); border-radius: 999px; padding: 10px 18px; font-size: 20px; white-space: nowrap; }
+  .connection[data-estado="offline"] { color: var(--muted); border-color: rgba(170,165,175,.25); }
+  .idle, .reading, .thanks { display: flex; flex-direction: column; gap: 28px; flex: 1 1 auto; min-height: 0; }
+  .eyebrow { margin: 0; color: var(--gold); font-size: 22px; letter-spacing: 2px; text-transform: uppercase; }
+  .question { margin: 0; font: 400 42px/1.2 Georgia, serif; }
+  .hint { margin: 0; color: var(--muted); font-size: 27px; line-height: 1.4; }
+  .cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; }
+  .card { position: relative; min-width: 0; height: 420px; perspective: 1400px; transform-style: preserve-3d; transition: transform .7s var(--ease, ease); border-radius: 18px; box-shadow: 0 18px 40px rgba(138, 90, 43, .18); }
+  .card-back, .card-front { position: absolute; inset: 0; border-radius: 18px; overflow: hidden; backface-visibility: hidden; -webkit-backface-visibility: hidden; display: flex; flex-direction: column; align-items: stretch; justify-content: center; border: 1px solid var(--line); background: var(--panel); }
+  .card-back { transform: rotateY(0deg); padding: 0; }
+  .card-back img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .card-front { transform: rotateY(180deg); padding: 0; background: var(--panel-2); }
+  .card-front img.carta-img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .card-nombre { position: absolute; bottom: 0; left: 0; right: 0; margin: 0; padding: 10px 12px; background: linear-gradient(180deg, transparent, rgba(247, 243, 236, .92)); color: var(--text); font: 600 15px/1.2 Georgia, serif; text-align: center; }
+  .card.revealed { transform: rotateY(180deg); }
+  .card.revealed .card-front { animation: reveal .5s ease-out; }
+  .card-back small { position: absolute; bottom: 10px; left: 0; right: 0; text-align: center; color: var(--muted); font: 13px Arial, sans-serif; letter-spacing: 2px; text-transform: uppercase; pointer-events: none; }
+  body[data-etapa="barajando"] .card { animation: flotar 2.6s ease-in-out infinite; }
+  body[data-etapa="barajando"] .card:nth-child(2) { animation-delay: .25s; }
+  body[data-etapa="barajando"] .card:nth-child(3) { animation-delay: .5s; }
+  @keyframes flotar { 0%, 100% { transform: translateY(0) rotateY(0deg); } 50% { transform: translateY(-12px) rotateY(0deg); } }
+  .position { color: var(--gold); font-size: 22px; line-height: 1.25; min-height: 52px; }
+  .card-name { margin: 18px 0 12px; font: 600 34px/1.15 Georgia, serif; }
+  .meaning { margin: 0; color: var(--muted); font-size: 24px; line-height: 1.3; }
+  .inverted { color: var(--gold); font-size: 18px; margin-top: 12px; }
+  .chat-box { display: flex; gap: 8px; align-items: baseline; padding: 12px 16px; border-radius: 14px; background: var(--panel-2); border: 1px solid var(--line); font: 23px/1.3 Arial, sans-serif; margin-top: 8px; }
+  .chat-box[hidden] { display: none; }
+  .chat-panel { margin-top: 10px; padding: 10px 14px; border-radius: 12px; background: var(--panel); border: 1px solid var(--line); max-height: 180px; overflow-y: auto; font: 21px/1.3 Arial, sans-serif; }
+  .chat-panel[hidden] { display: none; }
+  .points-panel { margin-top: 10px; padding: 10px 14px; border-radius: 12px; background: var(--panel); border: 1px solid var(--line); font: 14px/1.3 Arial, sans-serif; }
+  .points-panel[hidden] { display: none; }
+  .points-row { display: flex; justify-content: space-between; margin: 4px 0; }
+  .points-label { color: var(--muted); }
+  .points-value { color: var(--gold); font-weight: 700; }
+  .chat-line { margin: 4px 0; }
+  .chat-line-user { color: var(--gold); font-weight: 700; }
+  .chat-user { color: var(--gold); font-weight: 700; white-space: nowrap; }
+  .chat-text { color: var(--text); }
+  .thanks-card { margin: auto 0; padding: 42px 34px; border: 1px solid var(--line); border-radius: 22px; background: var(--panel); text-align: center; }
+  .thanks-card h2 { margin: 0 0 20px; color: var(--gold); font: 400 42px Georgia, serif; }
+  .thanks-user { margin: 0 0 14px; font-size: 36px; }
+  .thanks-gift { margin: 0; color: var(--muted); font-size: 28px; }
+  .community { display: grid; grid-template-columns: 1fr 1fr; gap: 12px 24px; padding: 20px 0; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+  .stat { display: flex; justify-content: space-between; gap: 12px; color: var(--muted); font-size: 21px; }
+  .stat strong { color: var(--text); font-weight: 600; }
+  .goals { grid-column: 1 / -1; display: grid; gap: 8px; }
+  .goal { display: grid; grid-template-columns: 150px 1fr 100px; align-items: center; gap: 12px; color: var(--muted); font-size: 18px; }
+  .track { height: 7px; border-radius: 99px; background: #DED5C8; overflow: hidden; }
+  .fill { height: 100%; width: 0; background: var(--gold); }
+  .cta { margin: 0; color: var(--gold); font-size: 23px; line-height: 1.35; text-align: center; }
+  .gift-alert, .notice { position: static; flex: 0 0 auto; padding: 12px 20px; border: 1px solid var(--line); border-radius: 16px; background: rgba(255, 253, 248, .97); color: var(--text); font-size: 22px; line-height: 1.3; text-align: center; }
+  .gift-alert { border-color: var(--gold); }
+  .notice { color: var(--gold); }
+  @keyframes reveal { from { opacity: .25; transform: translateY(12px); } to { opacity: 1; transform: translateY(0); } }
+  @media (prefers-reduced-motion: reduce) { .card.revealed .card-front { animation: none; } }
+</style>
+</head>
+<body data-etapa="idle">
+<div id="scene">
+  <header class="topbar">
+    <div class="identity">
+      <img id="avatar" class="avatar" src="assets/avatar-brujita.svg" alt="Oráculo Sereno" hidden />
+      <div>
+        <h1>Oráculo Sereno</h1>
+        <p class="handle" id="handle"></p>
+      </div>
+    </div>
+    <span class="connection" id="connection" data-estado="offline">Sin conexión</span>
+  </header>
+
+  <div class="gift-alert" id="gift-alert" hidden></div>
+  <div class="notice" id="notice" hidden></div>
+
+  <section class="idle" id="idle">
+    <p class="eyebrow">Oráculo interactivo</p>
+    <p class="question">¿Tienes una pregunta<br />que no te deja dormir?</p>
+    <p class="hint">Escribe tu nombre + tu pregunta en el chat.<br />También puedes usar <strong>!tarot</strong>.</p>
+  </section>
+
+  <section class="reading" id="reading" hidden>
+    <div>
+      <p class="eyebrow" id="query-user"></p>
+    </div>
+    <div class="cards" id="cards" aria-label="Tres cartas de la tirada"></div>
+    <div class="chat-box" id="chat-box" hidden>
+      <span class="chat-user" id="chat-user"></span>
+      <span class="chat-text" id="chat-text"></span>
+    </div>
+    <div class="chat-panel" id="chat-panel" hidden></div>
+    <div class="points-panel" id="points-panel" hidden>
+      <div class="points-row"><span class="points-label">Visitantes</span><span class="points-value" id="visitors-count">0</span></div>
+      <div class="points-row"><span class="points-label">Top puntos</span><span class="points-value" id="top-points">—</span></div>
+    </div>
+  </section>
+
+  <section class="thanks-card" id="thanks" hidden>
+    <h2>Gracias por el regalo</h2>
+    <p class="thanks-user" id="thanks-user"></p>
+    <p class="thanks-gift" id="thanks-gift"></p>
+  </section>
+
+  <aside class="community" aria-label="Comunidad y regalos">
+    <div class="stat"><span>Regalos</span><strong id="gift-total">0</strong></div>
+    <div class="stat"><span>Diamantes</span><strong id="gift-diamonds">0 ◆</strong></div>
+    <div class="stat"><span>Personas</span><strong id="gift-users">0</strong></div>
+  <div id="gift-top" class="top-gifters"></div>
+    <div class="stat"><span>Likes</span><strong id="goal-likes">0 / 200</strong></div>
+    <div class="goals">
+      <div class="goal"><span>Seguidores</span><div class="track"><div class="fill" id="goal-followers-fill"></div></div><span id="goal-followers">0 / 10</span></div>
+      <div class="goal"><span>Compartidos</span><div class="track"><div class="fill" id="goal-shares-fill"></div></div><span id="goal-shares">0 / 10</span></div>
+    </div>
+  </aside>
+
+  <p class="cta" id="cta">Lectura completa de 10 cartas · enlace en mi perfil</p>
+</div>
+
+<script>
+const params = new URLSearchParams(location.search);
+const ARCHIVO_ESTADO = params.get("estado") || "overlay_state.json";
+const MODO_DEMO = params.get("demo") === "1";
+const CON_FONDO = params.get("fondo") === "1";
+const MOSTRAR_AVATAR = params.get("avatar") === "1";
+const HANDLE = (params.get("handle") || "").trim();
+const INTERVALO_MS = 900;
+const MOVIMIENTO_REDUCIDO = typeof window.matchMedia === "function" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+const $ = id => document.getElementById(id);
+const $cards = $("cards");
+const $idle = $("idle");
+const $reading = $("reading");
+const $thanks = $("thanks");
+let ultimaRonda = null;
+let ultimaAlertaRegalo = "";
+let avisoActual = "";
+let temporizadorAlerta = null;
+let temporizadorAviso = null;
+
+if (CON_FONDO) document.body.classList.add("con-fondo");
+if (MOSTRAR_AVATAR) $("avatar").hidden = false;
+if (HANDLE) $("handle").textContent = HANDLE.startsWith("@") ? HANDLE : "@" + HANDLE;
+
+function escapar(texto) {
+  return String(texto ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;"}[c]));
+}
+
+const MAYORES = {
+  "0. El Loco": "0-el-loco", "I. El Mago": "01-el-mago", "II. La Sacerdotisa": "02-la-sacerdotisa",
+  "III. La Emperatriz": "03-la-emperatriz", "IV. El Emperador": "04-el-emperador", "V. El Sumo Sacerdote": "05-el-sumo-sacerdote",
+  "VI. Los Enamorados": "06-los-enamorados", "VII. El Carro": "07-el-carro", "VIII. La Fuerza": "08-la-fuerza",
+  "IX. El Ermitaño": "09-el-ermitano", "X. La Rueda de la Fortuna": "10-la-rueda-de-la-fortuna", "XI. La Justicia": "11-la-justicia",
+  "XII. El Colgado": "12-el-colgado", "XIII. La Muerte": "13-la-muerte", "XIV. La Templanza": "14-la-templanza",
+  "XV. El Diablo": "15-el-diablo", "XVI. La Torre": "16-la-torre", "XVII. La Estrella": "17-la-estrella",
+  "XVIII. La Luna": "18-la-luna", "XIX. El Sol": "19-el-sol", "XX. El Juicio": "20-el-juicio", "XXI. El Mundo": "21-el-mundo"
+};
+const PALOS = { Bastos: "bastos", Copas: "copas", Espadas: "espadas", Oros: "oros" };
+const NUMEROS = ["As", "Dos", "Tres", "Cuatro", "Cinco", "Seis", "Siete", "Ocho", "Nueve", "Diez", "Sota", "Caballero", "Reina", "Rey"];
+const NUMEROS_ARCHIVO = ["01", "02", "03", "04", "05", "06", "07", "08", "09", "10", "11", "12", "13", "14"];
+const CARD_FILES = Object.assign({}, MAYORES);
+Object.entries(PALOS).forEach(([palo, slug]) => {
+  NUMEROS.forEach((numero, i) => { CARD_FILES[`${numero} de ${palo}`] = `${slug}-${NUMEROS_ARCHIVO[i]}-${numero.toLowerCase()}`; });
+});
+function archivoCarta(nombre) {
+  if (CARD_FILES[nombre]) return CARD_FILES[nombre];
+  // Normalizar arcanos mayores sin número romano (fallback)
+  const clave = Object.keys(MAYORES).find(k => k.split(". ").pop() === String(nombre || "").trim());
+  return clave ? MAYORES[clave] : null;
+}
+
+function pintarCartas(cartas) {
+  $cards.innerHTML = "";
+  (cartas || []).slice(0, 3).forEach((carta, indice) => {
+    const articulo = document.createElement("article");
+    articulo.className = "card";
+    articulo.dataset.indice = String(indice);
+    const invertida = carta.invertida ? '<p class="inverted">Invertida</p>' : "";
+    const archivo = archivoCarta(carta.nombre || "");
+    const imgFront = archivo
+      ? `<img class="carta-img" src="assets/cartas/${archivo}.jpg" alt="${escapar(carta.nombre)}" loading="eager" decoding="async" />`
+      : `<div class="card-placeholder">${escapar(carta.nombre || "—")}</div>`;
+    articulo.innerHTML = `
+      <div class="card-back"><img src="assets/cartas-dorso.jpg" alt="Dorso" loading="eager" decoding="async" /><small>Oráculo Sereno</small></div>
+      <div class="card-front">
+        ${imgFront}
+        <p class="card-nombre">${escapar(carta.nombre || "—")}</p>
+      </div>`;
+    $cards.appendChild(articulo);
+  });
+}
+
+function pintarRegalos(regalos) {
+  const datos = regalos || {};
+  const usuarios = datos.usuarios && typeof datos.usuarios === "object" ? Object.keys(datos.usuarios).length : 0;
+  $("gift-total").textContent = String(Number(datos.total) || 0);
+  $("gift-diamonds").textContent = `${Number(datos.diamantes) || 0} ◆`;
+  $("gift-users").textContent = String(usuarios);
+  const top = Array.isArray(datos.top) ? datos.top : [];
+  $("gift-top").innerHTML = top.slice(0, 3).map((item, index) =>
+    `<span class="top-item">${index + 1}. ${escapar(item.usuario || "")} · ${Number(item.diamantes) || 0} ◆</span>`
+  ).join("");
+  const ultimo = datos.ultimo;
+  if (!ultimo || !ultimo.ts) return;
+  const clave = `${ultimo.ts}:${ultimo.usuario}:${ultimo.regalo}`;
+  const ts = Number(ultimo.ts) || 0;
+  const tsMs = ts < 1000000000000 ? ts * 1000 : ts;
+  const fresco = Date.now() - tsMs < 20000;
+  if (clave === ultimaAlertaRegalo || !fresco) return;
+  ultimaAlertaRegalo = clave;
+  const alerta = $("gift-alert");
+  alerta.textContent = `@${String(ultimo.usuario).replace(/^@/, "")} · ${ultimo.regalo}${ultimo.diamantes ? ` · ${ultimo.diamantes} ◆` : ""}`;
+  alerta.hidden = false;
+  if (temporizadorAlerta) clearTimeout(temporizadorAlerta);
+  temporizadorAlerta = setTimeout(() => { alerta.hidden = true; }, 6500);
+}
+
+function pintarMetas(metas) {
+  const datos = metas || {};
+  const likes = datos.likes || {actual: 0, meta: 200};
+  const seguidores = datos.seguidores || {actual: 0, meta: 10};
+  const compartidos = datos.compartidos || {actual: 0, meta: 10};
+  $("goal-likes").textContent = `${Number(likes.actual) || 0} / ${Number(likes.meta) || 200}`;
+  $("goal-followers").textContent = `${Number(seguidores.actual) || 0} / ${Number(seguidores.meta) || 10}`;
+  $("goal-shares").textContent = `${Number(compartidos.actual) || 0} / ${Number(compartidos.meta) || 10}`;
+  $("goal-followers-fill").style.width = `${Math.min(100, Math.round((Number(seguidores.actual) || 0) / (Number(seguidores.meta) || 1) * 100))}%`;
+  $("goal-shares-fill").style.width = `${Math.min(100, Math.round((Number(compartidos.actual) || 0) / (Number(compartidos.meta) || 1) * 100))}%`;
+}
+
+function pintarAviso(aviso) {
+  const texto = String(aviso || "").trim();
+  if (!texto) { $("notice").hidden = true; return; }
+  if (texto === avisoActual) return;
+  avisoActual = texto;
+  const notice = $("notice");
+  notice.textContent = texto;
+  notice.hidden = false;
+  if (temporizadorAviso) clearTimeout(temporizadorAviso);
+  temporizadorAviso = setTimeout(() => { notice.hidden = true; }, 6000);
+}
+
+function aplicarEstado(estado) {
+  const etapa = estado.etapa || "idle";
+  const ronda = estado.ronda ?? null;
+  const nuevaRonda = ronda !== null && ronda !== ultimaRonda;
+  document.body.dataset.etapa = etapa;
+  $idle.hidden = etapa !== "idle";
+  $reading.hidden = !["barajando", "leyendo", "fin", "pausando"].includes(etapa);
+  $thanks.hidden = etapa !== "gracias";
+
+  const conexion = estado.conexion || "offline";
+  const badge = $("connection");
+  badge.dataset.estado = conexion;
+  badge.textContent = conexion === "online" ? "EN VIVO" : conexion === "conectando" ? "CONECTANDO" : conexion === "reconectando" ? "RECONECTANDO" : "SIN CONEXIÓN";
+
+  if (nuevaRonda) {
+    ultimaRonda = ronda;
+    pintarCartas(estado.cartas);
+  }
+  $("query-user").textContent = estado.usuario ? `Consulta de ${estado.usuario}` : "";
+  const chatBox = $("chat-box");
+  const chatUser = $("chat-user");
+  const chatText = $("chat-text");
+  if (estado.aviso) {
+    chatUser.textContent = "Aviso";
+    chatText.textContent = estado.aviso;
+    chatBox.hidden = false;
+  } else if (estado.usuario && estado.pregunta) {
+    chatUser.textContent = estado.usuario;
+    chatText.textContent = estado.pregunta;
+    chatBox.hidden = false;
+  } else {
+    chatBox.hidden = true;
+  }
+  if (etapa === "gracias") {
+    $("thanks-user").textContent = estado.usuario ? `@${String(estado.usuario).replace(/^@/, "")}` : "Gracias";
+    $("thanks-gift").textContent = estado.pregunta || estado.lectura || "";
+  }
+
+  const revealed = etapa === "leyendo" || etapa === "fin";
+  const actual = typeof estado.carta_actual === "number" ? estado.carta_actual : -1;
+  [...$cards.children].forEach((carta, indice) => {
+    const mostrar = revealed && (actual < 0 || indice <= actual);
+    carta.classList.toggle("revealed", mostrar);
+  });
+
+  if (etapa === "idle") {
+    ultimaRonda = null;
+    pintarCartas([]);
+  }
+
+  const handle = String(estado.handle || HANDLE || "").trim();
+  $("handle").textContent = handle ? (handle.startsWith("@") ? handle : "@" + handle) : "";
+  if (estado.cta) $("cta").textContent = estado.cta;
+  pintarRegalos(estado.regalos);
+  const chatPanel = $("chat-panel");
+  const chat = Array.isArray(estado.chat) ? estado.chat : [];
+  if (chat.length) {
+    chatPanel.hidden = false;
+    // Solo actualizar si cambió el número de mensajes (evita reflow)
+    if (chatPanel.dataset.count !== String(chat.length)) {
+      chatPanel.innerHTML = chat.map(m => `<div class="chat-line"><span class="chat-line-user">@${escapar(m.usuario || "")}</span>: ${escapar(m.texto || "")}</div>`).join("");
+      chatPanel.dataset.count = String(chat.length);
+      chatPanel.scrollTop = chatPanel.scrollHeight;
+    }
+  } else {
+    chatPanel.hidden = true;
+    chatPanel.innerHTML = "";
+    chatPanel.dataset.count = "0";
+  }
+  const pointsPanel = $("points-panel");
+  const visitors = Number(estado.visitantes) || 0;
+  const puntos = estado.puntos || {};
+  const topEntry = Object.values(puntos).sort((a, b) => (b.puntos || 0) - (a.puntos || 0))[0];
+  if (visitors > 0 || topEntry) {
+    pointsPanel.hidden = false;
+    $("visitors-count").textContent = String(visitors);
+    $("top-points").textContent = topEntry ? `${topEntry.usuario || "?"}: ${topEntry.puntos || 0}` : "—";
+  } else {
+    pointsPanel.hidden = true;
+  }
+  pintarMetas(estado.metas);
+  pintarAviso(estado.aviso);
+}
+
+const DEMO = {
+  ronda: 1, etapa: "fin", usuario: "Luna", pregunta: "¿Volverá mi ex?",
+  cartas: [
+    {posicion: "1. Raíz oculta", nombre: "El Sol", invertida: false, significado: "Claridad y éxito"},
+    {posicion: "2. Bloqueo actual", nombre: "La Luna", invertida: true, significado: "Confusión y secretos"},
+    {posicion: "3. Desenlace", nombre: "Tres de Copas", invertida: false, significado: "Encuentro y celebración"}
+  ],
+  lectura: "Veo claridad, pero también una decisión que todavía no has tomado. La carta final invita a no cargar solo con lo que otros esperan.",
+  carta_actual: null, handle: HANDLE, cta: "Lectura completa de 10 cartas · enlace en mi perfil",
+  conexion: "online", aviso: "",
+  metas: {likes: {actual: 80, meta: 200}, seguidores: {actual: 4, meta: 10}, compartidos: {actual: 2, meta: 10}},
+  regalos: {total: 3, diamantes: 12, usuarios: {luna: "Luna", ana: "Ana"}, ultimo: {usuario: "Luna", regalo: "Rosa", diamantes: 4, ts: Date.now() - 30000}}
+};
+
+async function consultarEstado() {
+  try {
+    const respuesta = await fetch(`${ARCHIVO_ESTADO}?t=${Date.now()}`, {cache: "no-store"});
+    if (!respuesta.ok) throw new Error(`HTTP ${respuesta.status}`);
+    aplicarEstado(await respuesta.json());
+  } catch (_) {
+    if (ultimaRonda === null) document.body.dataset.etapa = "idle";
+  }
+}
+
+if (MODO_DEMO) aplicarEstado(DEMO);
+else {
+  consultarEstado();
+  setInterval(consultarEstado, INTERVALO_MS);
+}
+</script>
+</body>
+</html>

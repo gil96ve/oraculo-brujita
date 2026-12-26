@@ -1,4 +1,4 @@
--- D1 schema for Oraculo Brujita
+-- D1 schema for Oraculo Sereno
 CREATE TABLE IF NOT EXISTS clientes_pagos (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   nombre TEXT NOT NULL,
@@ -27,3 +27,10 @@ CREATE TABLE IF NOT EXISTS lecturas (
 
 CREATE INDEX IF NOT EXISTS idx_lecturas_code_hash ON lecturas(code_hash);
 CREATE INDEX IF NOT EXISTS idx_lecturas_created_at ON lecturas(created_at);
+
+CREATE TABLE IF NOT EXISTS reading_claims (
+  code_hash TEXT PRIMARY KEY,
+  claim_id TEXT NOT NULL,
+  status TEXT NOT NULL,
+  consumed_at TEXT
+);

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-configurar.py — Asistente de configuración de La Brujita del Oráculo
+configurar.py — Asistente de configuración de Oráculo Sereno
 
 Pregunta (4 pasos):
   1. @usuario TikTok del directo
@@ -50,7 +50,7 @@ def preguntar(clave, valor_def, opciones=None):
 def escribir_env(valores):
     lineas = [
         "# ==========================================================",
-        "# Configuración de La Brujita del Oráculo",
+        "# Configuración de Oráculo Sereno",
         "# Generado por configurar.py",
         "# ==========================================================",
         "",
@@ -107,7 +107,7 @@ def verificar_entorno():
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Configura La Brujita del Oráculo")
+    parser = argparse.ArgumentParser(description="Configura Oráculo Sereno")
     parser.add_argument("--si", action="store_true", help="Acepta todos los valores por defecto")
     parser.add_argument("--verificar", action="store_true", help="Solo verifica el entorno")
     parser.add_argument("--sin-web", action="store_true", help="No modifica app.js")
@@ -116,7 +116,7 @@ def main():
     if args.verificar:
         return verificar_entorno()
 
-    print("=== Configuración de La Brujita del Oráculo ===\n")
+    print("=== Configuración de Oráculo Sereno ===\n")
 
     if args.si:
         valores = dict(DEFAULTS)

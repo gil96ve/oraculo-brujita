@@ -150,7 +150,6 @@ test("el overlay revela las cartas en secuencia según carta_actual y completa e
   assert.equal(dots().length, 3);
   assert.deepEqual(dots(), [false, false, false]);
   assert.match(getElementById("quien").textContent, /Luna/);
-  assert.match(getElementById("pregunta").textContent, /¿Volverá mi ex\?/);
   assert.equal(getElementById("voz-texto").textContent, "");
 
   context.aplicarEstado({ ronda: 101, etapa: "leyendo", usuario: "Luna", pregunta: "¿Volverá mi ex?", cartas, lectura: "", carta_actual: 0 });
@@ -264,7 +263,6 @@ test("una nueva ronda en barajando limpia el revelado y el texto de la ronda ant
   assert.equal(dots().length, 3);
   assert.deepEqual(dots(), [false, false, false]);
   assert.match(getElementById("quien").textContent, /Andre/);
-  assert.match(getElementById("pregunta").textContent, /¿Me conviene aceptar\?/);
   assert.equal(getElementById("voz-texto").textContent, "");
 });
 

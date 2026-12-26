@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import { handleRequest } from "../worker/src/index.js";
+import { createFakeD1 } from "./helpers/fake-d1.mjs";
 
 function createKV() {
   const values = new Map();
@@ -22,6 +23,7 @@ function createKV() {
 function createEnv() {
   return {
     ACCESS_CODES: createKV(),
+    DB: createFakeD1(),
     ADMIN_TOKEN: "admin-secret",
     ACCESS_TOKEN_SECRET: "a-long-random-secret-for-tests",
     OPENROUTER_API_KEY: "provider-secret",
@@ -427,6 +429,117 @@ test("worker envía un system prompt de síntesis breve alineado con la web", as
     const user = mock.requests[0].body.messages[1].content;
     assert.match(user, /VARIABLES DE ESTA SESIÓN/);
     assert.match(user, /GUÍA DE VOZ/);
+  } finally {
+    mock.restore();
+  }
+});
+
+test("dos lecturas simultáneas con el mismo código producen una sola lectura", async () => {
+  const env = createEnv();
+  const { token } = await unlockTestSession(env);
+  const originalGet = env.ACCESS_CODES.get;
+  let codeReads = 0;
+  let releaseReads;
+  const bothReads = new Promise(resolve => { releaseReads = resolve; });
+  const readTimer = setTimeout(() => releaseReads(), 100);
+  env.ACCESS_CODES.get = async key => {
+    const value = await originalGet(key);
+    if (key.startsWith("code:")) {
+      codeReads += 1;
+      if (codeReads === 2) releaseReads();
+      if (codeReads <= 2) await bothReads;
+    }
+    return value;
+  };
+  const mock = mockUpstream(async () => {
+    await new Promise(resolve => setTimeout(resolve, 25));
+    return {
+      ok: true,
+      async json() {
+        return { choices: [{ message: { content: "Lectura única" } }] };
+      }
+    };
+  });
+  const headers = {
+    Origin: "https://site.example.test",
+    "Content-Type": "application/json",
+    Authorization: `Bearer ${token}`
+  };
+  const reading = () => handleRequest(new Request("https://api.example.test/reading", {
+    method: "POST",
+    headers,
+    body: JSON.stringify({ prompt: "Pregunta simultánea" })
+  }), env);
+
+  try {
+    const responses = await Promise.all([reading(), reading()]);
+    assert.deepEqual(responses.map(response => response.status).sort((a, b) => a - b), [200, 401]);
+    assert.equal(mock.requests.length, 1);
+  } finally {
+    clearTimeout(readTimer);
+    env.ACCESS_CODES.get = originalGet;
+    mock.restore();
+  }
+});
+
+test("un fallo del proveedor libera el claim para permitir el reintento", async () => {
+  const env = createEnv();
+  const { token } = await unlockTestSession(env);
+  let calls = 0;
+  const mock = mockUpstream(async () => {
+    calls += 1;
+    if (calls === 1) {
+      return { ok: false, status: 500, async json() { return { error: { message: "fallo" } }; } };
+    }
+    return {
+      ok: true,
+      async json() {
+        return { choices: [{ message: { content: "Reintento válido" } }] };
+      }
+    };
+  });
+  const headers = {
+    Origin: "https://site.example.test",
+    "Content-Type": "application/json",
+    Authorization: `Bearer ${token}`
+  };
+  const reading = () => handleRequest(new Request("https://api.example.test/reading", {
+    method: "POST",
+    headers,
+    body: JSON.stringify({ prompt: "Pregunta con reintento" })
+  }), env);
+
+  try {
+    const primera = await reading();
+    assert.equal(primera.status, 502);
+    assert.equal(env.DB.claims.size, 0);
+    const segunda = await reading();
+    assert.equal(segunda.status, 200);
+    assert.equal(calls, 2);
+  } finally {
+    mock.restore();
+  }
+});
+
+test("el reading de pago requiere D1 y no llama al proveedor sin binding", async () => {
+  const env = createEnv();
+  delete env.DB;
+  const { token } = await unlockTestSession(env);
+  const mock = mockUpstream(() => {
+    throw new Error("El proveedor no debe llamarse sin D1");
+  });
+  try {
+    const response = await handleRequest(new Request("https://api.example.test/reading", {
+      method: "POST",
+      headers: {
+        Origin: "https://site.example.test",
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${token}`
+      },
+      body: JSON.stringify({ prompt: "Pregunta sin D1" })
+    }), env);
+    assert.equal(response.status, 503);
+    assert.equal(mock.requests.length, 0);
   } finally {
     mock.restore();
   }

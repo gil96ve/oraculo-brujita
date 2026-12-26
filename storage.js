@@ -174,9 +174,9 @@ export const Storage = {
   setTheme(v) { return safeSet(STORAGE_KEYS.THEME, v); },
 
   // Utilidades
-  clearSession() {
+  clearSession({ preserveReading = false } = {}) {
     safeRemove(STORAGE_KEYS.LAST_QUESTION);
-    safeRemove(STORAGE_KEYS.LAST_READING);
+    if (!preserveReading) safeRemove(STORAGE_KEYS.LAST_READING);
     safeSessionRemove(STORAGE_KEYS.ACCESS_TOKEN);
   },
 

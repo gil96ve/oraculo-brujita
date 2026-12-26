@@ -166,7 +166,7 @@ async function solicitarOpenRouter(env, model, systemPrompt, userPrompt, timeout
         "Content-Type": "application/json",
         "Authorization": `Bearer ${env.OPENROUTER_API_KEY}`,
         "HTTP-Referer": env.ALLOWED_ORIGIN,
-        "X-Title": "La Brujita del Oraculo"
+        "X-Title": "Oráculo Sereno"
       },
       body: JSON.stringify({
         model,
@@ -222,53 +222,62 @@ async function createReading(request, env, origin) {
   if (!prompt || prompt.length > 12000) {
     return json({ error: "La consulta está vacía o supera el límite permitido." }, 400, origin, env);
   }
-
-  const modelos = modelosDisponibles(env);
-  if (!modelos.length) {
-    throw new Error("Missing worker configuration: OPENROUTER_MODEL");
+  if (!env.DB || typeof env.DB.prepare !== "function") {
+    return json({ error: "Pagos requieren D1 configurado para consumo atómico." }, 503, origin, env);
   }
 
-  const memoria = await cargarMemoria(env, claims.sub);
-  const bloque = construirBloquePromptEnriquecido({
-    pregunta,
-    dominio,
-    tirada: cartasNombres,
-    memoria,
-    horaLocal
-  });
-  const promptEnriquecido = `${prompt}\n\n---\n${bloque.texto}`;
+  // KV no tiene compare-and-swap: D1 decide quién recibe el único claim.
+  const claim = await claimReading(env, claims.sub);
+  if (!claim) {
+    return json({ error: "Sesión inválida o vencida. Valida tu código de nuevo." }, 401, origin, env);
+  }
 
-  let reading = "";
-  let ultimoError = "No se pudo generar la lectura.";
-  for (const model of modelos) {
-    const intento = await solicitarOpenRouter(env, model, SYSTEM_PROMPT, promptEnriquecido);
-    if (intento.ok) {
-      reading = intento.reading;
-      break;
+  let claimCompleted = false;
+  try {
+    const modelos = modelosDisponibles(env);
+    if (!modelos.length) {
+      throw new Error("Missing worker configuration: OPENROUTER_MODEL");
     }
-    ultimoError = intento.error;
-    console.error("OpenRouter request failed:", model, intento.error);
-  }
-  if (!reading) {
-    return json({ error: ultimoError.includes("tardó demasiado") ? "El proveedor de lectura tardó demasiado." : "No se pudo generar la lectura. Inténtalo de nuevo." }, 502, origin, env);
-  }
 
-  const lecturaHumana = humanizarTexto(reading, { memoria });
-  if (!lecturaHumana.trim()) {
-    return json({ error: "El proveedor devolvió una respuesta vacía." }, 502, origin, env);
-  }
+    const memoria = await cargarMemoria(env, claims.sub);
+    const bloque = construirBloquePromptEnriquecido({
+      pregunta,
+      dominio,
+      tirada: cartasNombres,
+      memoria,
+      horaLocal
+    });
+    const promptEnriquecido = `${prompt}\n\n---\n${bloque.texto}`;
 
-  const memoriaActualizada = actualizarMemoria({
-    pregunta,
-    dominio,
-    tirada: cartasNombres,
-    lectura: lecturaHumana,
-    variante: bloque.variantIndex
-  }, memoria);
-  await guardarMemoria(env, claims.sub, memoriaActualizada);
+    let reading = "";
+    let ultimoError = "No se pudo generar la lectura.";
+    for (const model of modelos) {
+      const intento = await solicitarOpenRouter(env, model, SYSTEM_PROMPT, promptEnriquecido);
+      if (intento.ok) {
+        reading = intento.reading;
+        break;
+      }
+      ultimoError = intento.error;
+      console.error("OpenRouter request failed:", model, intento.error);
+    }
+    if (!reading) {
+      return json({ error: ultimoError.includes("tardó demasiado") ? "El proveedor de lectura tardó demasiado." : "No se pudo generar la lectura. Inténtalo de nuevo." }, 502, origin, env);
+    }
 
-  // Guardar lectura (memoria opcional en D1 si está configurada)
-  if (env.DB && typeof env.DB.prepare === "function") {
+    const lecturaHumana = humanizarTexto(reading, { memoria });
+    if (!lecturaHumana.trim()) {
+      return json({ error: "El proveedor devolvió una respuesta vacía." }, 502, origin, env);
+    }
+
+    const memoriaActualizada = actualizarMemoria({
+      pregunta,
+      dominio,
+      tirada: cartasNombres,
+      lectura: lecturaHumana,
+      variante: bloque.variantIndex
+    }, memoria);
+    await guardarMemoria(env, claims.sub, memoriaActualizada);
+
     try {
       await env.DB.prepare(
         `INSERT INTO lecturas (code_hash, pregunta, cartas, lectura) VALUES (?1, ?2, ?3, ?4)`
@@ -276,15 +285,19 @@ async function createReading(request, env, origin) {
     } catch (_e) {
       // no bloquear la respuesta por fallo de guardado
     }
+
+    await completeReadingClaim(env, claims.sub, claim);
+    claimCompleted = true;
+    return json({ reading: lecturaHumana }, 200, origin, env);
+  } finally {
+    if (!claimCompleted) {
+      try {
+        await releaseReadingClaim(env, claims.sub, claim.claimId);
+      } catch (error) {
+        console.error("No se pudo liberar el claim de lectura:", error);
+      }
+    }
   }
-
-  await env.ACCESS_CODES.put(codeKey(claims.sub), JSON.stringify({
-    ...codeRecord,
-    active: false,
-    consumedAt: new Date().toISOString()
-  }));
-
-  return json({ reading: lecturaHumana }, 200, origin, env);
 }
 
 async function saveFeedback(request, env, origin) {
@@ -338,6 +351,56 @@ async function getCodeRecord(env, codeHash) {
 async function getActiveCode(env, codeHash) {
   const record = await getCodeRecord(env, codeHash);
   return record?.active === true ? record : null;
+}
+
+async function claimReading(env, codeHash) {
+  const claimId = crypto.randomUUID();
+  const result = await env.DB.prepare(
+    `INSERT INTO reading_claims (code_hash, claim_id, status)
+     VALUES (?1, ?2, 'claimed')
+     ON CONFLICT(code_hash) DO NOTHING`
+  ).bind(codeHash, claimId).run();
+  if (result.meta?.changes !== 1) return null;
+
+  try {
+    const codeRecord = await getActiveCode(env, codeHash);
+    if (!codeRecord) {
+      await releaseReadingClaim(env, codeHash, claimId);
+      return null;
+    }
+    return { claimId, codeRecord };
+  } catch (error) {
+    try {
+      await releaseReadingClaim(env, codeHash, claimId);
+    } catch (_releaseError) {
+      // El claim permanece en D1 para fallar cerrado si no se puede liberar.
+    }
+    throw error;
+  }
+}
+
+async function releaseReadingClaim(env, codeHash, claimId) {
+  await env.DB.prepare(
+    `DELETE FROM reading_claims
+     WHERE code_hash = ?1 AND claim_id = ?2 AND status = 'claimed'`
+  ).bind(codeHash, claimId).run();
+}
+
+async function completeReadingClaim(env, codeHash, claim) {
+  const consumedAt = new Date().toISOString();
+  const result = await env.DB.prepare(
+    `UPDATE reading_claims
+     SET status = 'consumed', consumed_at = ?2
+     WHERE code_hash = ?1 AND claim_id = ?3 AND status = 'claimed'`
+  ).bind(codeHash, consumedAt, claim.claimId).run();
+  if (result.meta?.changes !== 1) {
+    throw new Error("El claim de lectura ya no está activo.");
+  }
+  await env.ACCESS_CODES.put(codeKey(codeHash), JSON.stringify({
+    ...claim.codeRecord,
+    active: false,
+    consumedAt
+  }));
 }
 
 function isAdmin(request, env) {

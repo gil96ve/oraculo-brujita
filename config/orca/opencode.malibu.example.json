@@ -1,26 +1,30 @@
 {
   "$schema": "https://opencode.ai/config.json",
   "model": "REEMPLAZAR_PROVEEDOR/REEMPLAZAR_MODELO",
-  "provider": {
+  "providers": {
     "malibu": {
-      "npm": "@ai-sdk/openai-compatible",
       "name": "Malibu",
-      "options": {
-        "baseURL": "https://api.malibu.tech/v1",
-        "apiKey": "{env:MALIBU_API_KEY}"
+      "env": ["MALIBU_API_KEY"],
+      "package": "@opencode/ai/providers/openai-compatible",
+      "settings": {
+        "baseURL": "https://api.malibu.tech/v1"
       },
       "models": {
         "glm-5.3-flash-uncensored": {
-          "name": "GLM 5.3 Flash Uncensored"
+          "name": "GLM 5.3 Flash Uncensored",
+          "modelID": "glm-5.3-flash-uncensored"
         },
         "deepseek-v4.1-flash": {
-          "name": "DeepSeek V4.1 Flash"
+          "name": "DeepSeek V4.1 Flash",
+          "modelID": "deepseek-v4.1-flash"
         },
         "deepseek-v4.1-flash-uncensored": {
-          "name": "DeepSeek V4.1 Flash Uncensored"
+          "name": "DeepSeek V4.1 Flash Uncensored",
+          "modelID": "deepseek-v4.1-flash-uncensored"
         },
         "qwen-4-35b-uncensored": {
-          "name": "Qwen 4 35B A3B Uncensored"
+          "name": "Qwen 4 35B A3B Uncensored",
+          "modelID": "qwen-4-35b-uncensored"
         }
       }
     }

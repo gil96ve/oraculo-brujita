@@ -3,6 +3,7 @@ import { test } from "node:test";
 
 import { handleRequest } from "../worker/src/index.js";
 import { POSICIONES, construirPromptLectura, evaluarSintesis } from "../reading-engine.js";
+import { createFakeD1 } from "./helpers/fake-d1.mjs";
 
 function createKV() {
   const values = new Map();
@@ -23,6 +24,7 @@ function createKV() {
 function createEnv() {
   return {
     ACCESS_CODES: createKV(),
+    DB: createFakeD1(),
     ADMIN_TOKEN: "admin-secret",
     ACCESS_TOKEN_SECRET: "a-long-random-secret-for-tests",
     OPENROUTER_API_KEY: "provider-secret",

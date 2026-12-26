@@ -1,4 +1,4 @@
-# Plan de mejoras — Oráculo de la Brujita (Cruz Celta)
+# Plan de mejoras — Oráculo Sereno (Cruz Celta)
 
 ## 1. Meta del proyecto (norte)
 
@@ -95,4 +95,4 @@
 4. Verificación manual en navegador real (demo + con IA). Demo hecho; con IA pendiente de una `OPENROUTER_API_KEY` válida.
 5. ~~Redeploy del Worker (D1).~~ Hecho el 16/12/2026.
 
-**Resultado esperado:** el usuario siente que la brujita “le respondió su pregunta” con base en las cartas, no que solo leyó significados sueltos.
+**Resultado esperado:** el usuario siente que el Oráculo Sereno “le respondió su pregunta” con base en las cartas, no que solo leyó significados sueltos.

@@ -1,17 +1,18 @@
 {
   "$schema": "https://opencode.ai/config.json",
   "model": "REEMPLAZAR_PROVEEDOR/REEMPLAZAR_MODELO",
-  "provider": {
+  "providers": {
     "inferway": {
-      "npm": "@ai-sdk/openai-compatible",
       "name": "Inferway",
-      "options": {
-        "baseURL": "https://api.inferway.ai/v1",
-        "apiKey": "{env:INFERWAY_API_KEY}"
+      "env": ["INFERWAY_API_KEY"],
+      "package": "@opencode/ai/providers/openai-compatible",
+      "settings": {
+        "baseURL": "https://api.inferway.ai/v1"
       },
       "models": {
         "qwen/qwen4-35b-a3b-uncensored": {
           "name": "Qwen 4 35B A3B Uncensored",
+          "modelID": "qwen/qwen4-35b-a3b-uncensored",
           "limit": {
             "context": 1048576,
             "output": 262144

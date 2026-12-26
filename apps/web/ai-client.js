@@ -148,7 +148,7 @@ export class AIClient {
           "Content-Type": "application/json",
           "Authorization": `Bearer ${this.apiKey}`,
           "HTTP-Referer": window.location.origin,
-          "X-Title": "La Brujita del Oráculo"
+          "X-Title": "Oráculo Sereno"
         },
         body: JSON.stringify({
           model,

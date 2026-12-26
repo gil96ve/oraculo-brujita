@@ -25,7 +25,7 @@ const ICONS = {
 
 function createAvatarSVG() {
   return `
-<svg class="avatar-breath" viewBox="0 0 200 200" fill="none" xmlns="http://www.w3.org/2000/svg" aria-label="La Brujita del Oráculo">
+<svg class="avatar-breath" viewBox="0 0 200 200" fill="none" xmlns="http://www.w3.org/2000/svg" aria-label="Oráculo Sereno">
   <defs>
     <!-- Gradiente piel -->
     <linearGradient id="skinGrad" x1="0" y1="0" x2="1" y2="1">
@@ -316,7 +316,7 @@ export async function renderWitchReading(readingText, container, options = {}) {
   container.innerHTML = `
     <div class="reading-header">
       ${ICONS.witchSigil}
-      <h4 class="reading-title">LECTURA DE LA BRUJITA</h4>
+      <h4 class="reading-title">LECTURA DE ORÁCULO SERENO</h4>
     </div>
     <div class="reading-content" id="reading-content-target"></div>
   `.trim();

@@ -1,9 +1,9 @@
-# La Brujita del Oráculo — Web Cruz Celta + Bot TikTok Live
+# Oráculo Sereno — Web Cruz Celta + Bot TikTok Live
 
 Proyecto con tres piezas que comparten el mismo oráculo:
 
 - **Web Cruz Celta (10 cartas):** `index.html` + `apps/web/app.js` + `packages/tarot-core/reading-engine.js`. El consultante escribe su pregunta, las 10 cartas se revelan una a una y se narran conectadas a la pregunta, y cierra con una **síntesis breve** de 2–4 frases (condicional y con agencia) revisada por `evaluarSintesis`. Memoria y feedback se guardan a través del Worker.
-- **Cloudflare Worker (`services/worker/src/index.js`):** valida códigos de acceso (KV), genera lecturas con OpenRouter, guarda memoria/feedback y registra leads de pago en D1 (opcional).
+- **Cloudflare Worker (`services/worker/src/index.js`):** valida códigos de acceso (KV), genera lecturas con OpenRouter y guarda memoria/feedback. D1 es obligatorio para el claim atómico de `/reading` de pagos y opcional para leads/lecturas.
 - **Bot TikTok Live (`live_tarot_bot.py`):** lee `!tarot` o preguntas naturales del chat, saca **3 cartas**, las revela de forma progresiva en el overlay, interpreta carta por carta con Ollama y habla con `edge-tts` + `ffplay`. El CTA final va **solo en el overlay** (no en el audio).
 
 La organización por dominios y los wrappers de compatibilidad están documentados en `docs/ARQUITECTURA_DOMINIOS.md`.
@@ -91,7 +91,8 @@ La plantilla vigente es `.env.example`. Valores por defecto del bot:
 | `MAX_PALABRAS_IA` | `55` | Límite de palabras por interpretación |
 | `PRE_CALENTAR` | `1` | `1` = calienta el modelo al arrancar |
 | `MATCH_TTL_SEG` | `600` | Vigencia para emparejar regalo ↔ pregunta del mismo usuario |
-| `MIN_DIAMANTES_VIP` | `1` | Regalo mínimo para prioridad VIP |
+| `MIN_DIAMANTES_VIP` | `1` | Regalo mínimo para prioridad VIP; sin diamantes declarados no activa VIP |
+| `COMANDO_REGALOS` | `!gifts` | Comando que muestra el resumen visual de regalos |
 | `META_LIKES` / `META_COMPARTIDOS` / `META_SEGUIDORES` | `200` / `10` / `10` | Metas de energía colectiva mostradas en overlay |
 | `REINTENTOS_CONEXION` | `5` | Reintentos de conexión a TikTok Live |
 | `BACKOFF_CONEXION_SEG` | `10,30,60,120,300` | Esperas entre reintentos (segundos) |
@@ -132,7 +133,7 @@ La plantilla vigente es `.env.example`. Valores por defecto del bot:
 1. Espectador escribe `!tarot` (o una pregunta natural según `MODO_CHAT`).
    Guía de interacción completa en `estrategia_tiktok_live_embudo.md`.
 2. El bot comprueba cooldown/cola (`MAX_COLA`); los regalos tienen prioridad. Si un regalo llega antes de que el usuario escriba su pregunta, se emparejan por usuario dentro de `MATCH_TTL_SEG`.
-3. **Si es un regalo**, primero se muestra la etapa `gracias` (nombre + regalo en pantalla) con audio de agradecimiento.
+3. Cada regalo deduplicado actualiza el contador y muestra un aviso sin borrar la lectura. Solo los que declaran diamantes activan VIP; si se empareja con una pregunta, primero se muestra `gracias` con audio de agradecimiento.
 4. `barajando`: overlay con 3 cartas boca abajo.
 5. **Flujo carta por carta (progresivo):**
    - Se revela la carta actual escribiendo `carta_actual` en `overlay_state.json`.
@@ -145,6 +146,13 @@ La plantilla vigente es `.env.example`. Valores por defecto del bot:
    - Alternativa simple: *Text (GDI+) → Read from file* con `overlay_live.txt`.
 9. Estado `fin`: overlay con el texto completo. `CTA_FINAL` siempre aparece en el overlay; con `CTA_SOLO_VISUAL=1` es solo visual y con `0` también se narra al final del audio.
 10. Se guarda un brief para clips en `clips_sugeridos.md`.
+
+### Escena minimalista alternativa (`overlay_minimal.html`)
+
+- Usa la misma fuente `overlay_state.json`; no reemplaza `overlay_live.html`.
+- Vista previa: `overlay_minimal.html?demo=1&fondo=1&avatar=1` (el avatar es opcional; sin `avatar=1` se omite).
+- En OBS o LIVE Studio usa como Browser Source `http://localhost:8000/overlay_minimal.html`, 1080×1920. La escena incluye fondo marfil; `?fondo=1` añade la luz suave. `overlay_live.html` sigue siendo la opción transparente.
+- El panel muestra regalos, diamantes, personas únicas y metas. `!gifts` publica el resumen como aviso temporal.
 
 ### Overlay de cartas (`overlay_live.html`)
 
@@ -191,7 +199,7 @@ El bot lo genera solo al terminar cada lectura o al recibir un regalo. `clips_su
 2. Escribe su pregunta y pulsa para barajar. Se extraen 10 cartas (`tarot-engine.js`) y se muestran una a una en la cámara de revelación.
 3. **Pasada única carta por carta:** cada carta se revela y se narra conectada a la pregunta y a la anterior (`construirFraseCarta` y `clasificarDominioLectura` en `reading-engine.js`).
 4. **Síntesis breve:** al terminar la pasada se pide a la IA una síntesis de 2–4 frases que responde la pregunta, conecta las cartas clave y cierra devolviendo agencia (sin repetir la pasada ni mencionar posiciones/orientaciones). `evaluarSintesis` (en `reading-engine.js`) valida formato, longitud, lenguaje condicional y fugas; si no cumple o la IA falla, se usa `generarSintesisLocal`.
-5. **Memoria y feedback:** con Worker configurado, la lectura se genera en el Worker (OpenRouter) y la valoración «útil / no útil» se envía a `POST /feedback`. El Worker guarda memoria por código en KV (`memory:...`) y puede registrar la lectura en D1.
+5. **Memoria y feedback:** con Worker configurado, la lectura se genera en el Worker (OpenRouter) y la valoración «útil / no útil» se envía a `POST /feedback`. El Worker guarda memoria por código en KV (`memory:...`) y registra la lectura en D1; el claim atómico de pago está en `reading_claims`.
 6. **Retorno automático:** tras mostrar la lectura, la web vuelve al inicio a los `AUTO_RETURN_SEG` segundos (`CONFIG.AUTO_RETURN_SEG`, por defecto 45).
 
 ### Configuración de `apps/web/app.js`
@@ -226,7 +234,7 @@ const CONFIG = {
 |---|---|---|
 | `GET /health` | Pública | `{ ok: true }` |
 | `POST /validate` | Pública | Valida un código (`ORACULO-<32 hex>`) y devuelve `{ token }` |
-| `POST /reading` | Bearer token de sesión | Genera la síntesis breve, actualiza memoria, registra la lectura opcional en D1 y consume el código si tuvo éxito |
+| `POST /reading` | Bearer token de sesión | Requiere D1: reclama el código de forma atómica, genera la síntesis, actualiza memoria y consume el código si tuvo éxito; responde `503` si falta el binding |
 | `POST /feedback` | Bearer token de sesión | Guarda `{ util: boolean }`; permite feedback posterior al consumo si el token no expiró ni fue revocado |
 | `POST /payments/register` | Sin auth (CORS: `ALLOWED_ORIGIN`) | Guarda un lead en D1 (`clientes_pagos`); responde `503` si no hay binding `DB` |
 | `POST /admin/codes` | Bearer `ADMIN_TOKEN` | Crea y devuelve un código nuevo |
@@ -278,9 +286,9 @@ Invoke-RestMethod -Uri "https://oraculo-access-api.<tu-cuenta>.workers.dev/admin
 
 El pago sigue siendo manual: el Worker valida el acceso y genera lecturas, pero no cobra ni confirma pagos automáticamente.
 
-### Registro de pagos y D1 (opcional)
+### D1 para pagos y consumo atómico
 
-La web incluye un formulario de registro (nombre, contacto, referencia de pago) que llama a `POST /payments/register` y guarda en D1 (tabla `clientes_pagos`, ver `services/worker/schema.sql`). El mismo esquema define la tabla `lecturas` que el Worker usa para registrar lecturas si el binding existe.
+La web incluye un formulario de registro (nombre, contacto, referencia de pago) que llama a `POST /payments/register` y guarda en D1 (tabla `clientes_pagos`, ver `services/worker/schema.sql`). El mismo esquema define `lecturas` y `reading_claims`; este último es obligatorio para que dos solicitudes simultáneas no consuman dos veces el mismo código.
 
 1. Crea la base D1 y anota su `database_id`:
 
@@ -304,7 +312,7 @@ npx wrangler@latest d1 execute oraculo-brujita-db --remote --file=services/worke
 npx wrangler@latest deploy
 ```
 
-Si no configuras D1, la web protegida y el feedback siguen funcionando; solo el registro de pagos responde `503 Base de datos no configurada.`
+Si no configuras D1, la demo, la validación de códigos y el feedback pueden seguir funcionando, pero `POST /reading` de pago responde `503` y el registro de pagos también responde `503`.
 
 ### Modo demo (sin código de acceso)
 
@@ -346,7 +354,7 @@ Abre `index.html?demo=1` para entrar directo a la cámara sin validar código. E
 ├── assets/cartas/                 # Imágenes del mazo
 ├── docs/                          # Planes, validación del Worker y notas de diseño
 ├── tests/                         # Pruebas Node (node --test) y Python (unittest) + smokes
-├── assets/avatar-brujita.svg      # Avatar vectorial de La Brujita (reposo, lectura y regalos)
+├── assets/avatar-brujita.svg      # Avatar vectorial de Oráculo Sereno (reposo, lectura y regalos)
 └── README.md                      # Este archivo
 ```
 

@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 320" width="320" height="320" role="img" aria-labelledby="avatar-title avatar-desc">
-  <title id="avatar-title">La Brujita del Oráculo</title>
-  <desc id="avatar-desc">Busto simpático de una brujita con sombrero puntiagudo, banda dorada, cabello oscuro, capa púrpura y una carta con brillo dorado.</desc>
+  <title id="avatar-title">Oráculo Sereno</title>
+  <desc id="avatar-desc">Busto de una figura serena con sombrero puntiagudo, banda dorada, cabello oscuro, capa púrpura y una carta con brillo dorado.</desc>
   <defs>
     <linearGradient id="hat" x1="0%" y1="0%" x2="100%" y2="100%">
       <stop offset="0%" stop-color="#4a2b63"/>

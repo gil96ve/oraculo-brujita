@@ -1,5 +1,5 @@
 /**
- * APP.JS — Orquestador principal de La Brujita del Oráculo
+ * APP.JS — Orquestador principal del Oráculo Sereno
  * Estados: UMBRAL → CÁMARA RITUAL → REVELACIÓN
  */
 
@@ -27,8 +27,7 @@ const CONFIG = {
   TELEGRAM_USER: "",
   PRECIO_TEXTO: "$5 USD",
   MENSAJE_CONTACTO: "Hola vengo de TikTok Live, quiero mi codigo para la lectura de 10 cartas",
-  ACCESS_API_URL: "https://oraculo-access-api.gil99ve.workers.dev",
-  AUTO_RETURN_SEG: 45  // segundos antes de volver al inicio (configurable por configurar.py)
+  ACCESS_API_URL: ""
 };
 
 // ============================================================
@@ -519,7 +518,7 @@ function detenerVoz() {
 /** Voz automática: saludo + pregunta al abrir la cámara ritual */
 async function vozBienvenida() {
   detenerVoz();
-  await hablar("Bienvenida, consultante. Yo soy la Brujita del Oráculo.", { pausaDespues: 300 });
+  await hablar("Bienvenida, consultante. Yo soy el Oráculo Sereno.", { pausaDespues: 300 });
   await hablar("He sentido tu energía antes de que escribieras. Dime ahora, ¿cuál es tu pregunta?", { pausaDespues: 200 });
 }
 
@@ -682,7 +681,7 @@ async function handleDrawCards() {
     State.feedbackToken = (State.lastReadingFromWorker && (State.accessToken || Storage.getAccessToken())) || null;
     State.validatedCode = null;
     State.accessToken = null;
-    try { Storage.clearSession(); } catch {}
+    try { Storage.clearSession({ preserveReading: true }); } catch {}
     if (DOM.btnNewReading) DOM.btnNewReading.textContent = "Volver al inicio";
     const autoReturnMs = (CONFIG.AUTO_RETURN_SEG || 45) * 1000;
     setTimeout(() => {
